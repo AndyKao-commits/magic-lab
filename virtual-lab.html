@@ -17,7 +17,21 @@
     .hand-panel{display:none}.settings-panel,.guide-panel{position:fixed;z-index:9;background:#0c121ced;border:1px solid var(--line);box-shadow:0 12px 40px #0009;border-radius:6px;color:var(--muted);opacity:0;visibility:hidden;pointer-events:none;transition:opacity .15s;overflow:auto;overscroll-behavior:contain;touch-action:pan-y}.settings-panel.show,.guide-panel.show{opacity:1;visibility:visible;pointer-events:auto}.settings-panel{right:max(16px,env(safe-area-inset-right));top:calc(max(12px,env(safe-area-inset-top)) + 52px);width:min(310px,calc(100vw - 32px));max-height:calc(100dvh - 80px - env(safe-area-inset-bottom));padding:14px}.panel-head{display:flex;justify-content:space-between;align-items:center;margin-bottom:12px}.panel-head h2{font:500 19px "Songti TC",serif;color:var(--ink);margin:0}.panel-head button{min-height:36px;min-width:36px;padding:0}.settings-grid{display:grid;grid-template-columns:1fr 1fr;gap:7px}.settings-grid button{font-size:11px;padding:0 6px}.diag{margin-top:12px;border-top:1px solid var(--line);padding-top:10px;font-size:10px;line-height:1.7;overflow-wrap:anywhere}.diag b{color:var(--teal)}.settings-panel label{font-size:12px;display:block;margin:10px 0 6px;color:#e5cfaa}.guide-panel{left:50%;top:50%;transform:translate(-50%,-50%);width:min(620px,calc(100vw - 32px));max-height:calc(100dvh - 28px - env(safe-area-inset-top) - env(safe-area-inset-bottom));padding:18px}.guide-grid{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:8px}.spell-card{padding:10px;border:1px solid #b7a17c36;background:#ffffff05;border-left:3px solid var(--element);display:grid;gap:5px}.spell-card b{font-size:13px;color:var(--ink)}.spell-card span{font-size:12px;color:var(--element);font-weight:600;letter-spacing:.04em}.guide-panel p{font-size:12px;line-height:1.65;margin:12px 0}.guide-panel .primary{width:100%}
     .damage-flash{position:fixed;inset:0;background:radial-gradient(ellipse,transparent 30%,#a81d2e8c);opacity:0;transition:opacity .12s;pointer-events:none}.damage-flash.show{opacity:1}.orientation-note{display:none;position:fixed;z-index:20;left:50%;top:18%;transform:translateX(-50%);background:#0a101be8;padding:8px 12px;border:1px solid var(--line);font-size:11px;pointer-events:none}.orientation-note.show{display:block}
     .gate{position:fixed;inset:0;z-index:10;display:grid;place-items:center;background:radial-gradient(ellipse at 50% 42%,#203239,#0c131d 55%,#07090d);padding:20px;transition:opacity .3s}.gate.hidden{opacity:0;pointer-events:none;visibility:hidden}.card{width:min(390px,100%);text-align:center}.sigil{position:relative;display:grid;place-items:center;width:94px;height:94px;margin:0 auto 15px;border:1px solid #c6a66e88;border-radius:50%;color:#e6d0a3;font:36px Georgia,serif;box-shadow:0 0 40px #70c9c020}.sigil:before,.sigil:after{content:"";position:absolute;inset:12px;border:1px solid #c6a66e88;transform:rotate(45deg)}.sigil:after{transform:rotate(75deg);inset:19px}.card .eyebrow{font-size:10px;letter-spacing:.35em;color:#c6a66e}.card h1{font:500 34px "Songti TC",serif;letter-spacing:.2em;margin:8px 0}.card p{font-size:13px;line-height:1.7;color:var(--muted);margin:10px 0 20px}.card button{width:100%;font-size:14px}.hint{font-size:10px;color:#9e9c95;line-height:1.5;margin-top:12px}.error{color:#ff9b9b}
-    @media(orientation:portrait){.combat{bottom:var(--sb);width:min(235px,58vw)}.spell-panel{bottom:calc(var(--sb) + 78px);width:min(310px,82vw)}.wave{top:calc(var(--st) + 55px);font-size:11px}.top-actions button{padding:0 8px;font-size:11px}.brand b{font-size:15px}.brand small{font-size:8px}.guide-grid{grid-template-columns:1fr}.guide-panel{max-height:82dvh}.state{max-width:42vw}.combat-row{gap:5px}.spell-panel #spellSequence{font-size:15px}}
+    @media(orientation:portrait){
+      .hud{--sl:max(14px,env(safe-area-inset-left));--sr:max(14px,env(safe-area-inset-right));--st:max(12px,env(safe-area-inset-top))}
+      .top{align-items:center;gap:6px}.brand b{font-size:15px;letter-spacing:.13em}.brand small{font-size:8px;letter-spacing:.08em}.state{display:none}
+      .top-actions{gap:5px}.top-actions button{padding:0 8px;font-size:11px;min-height:44px;min-width:44px}
+      .combat{top:calc(var(--st) + 60px);bottom:auto;left:var(--sl);right:var(--sr);width:auto;display:grid;grid-template-columns:1fr 1fr;gap:14px;padding:8px 9px;background:#0b1019a8;border:1px solid #c6a66e30;border-radius:4px}
+      .combat-row{grid-template-columns:19px 1fr 23px;gap:4px;font-size:10px}.meter{height:8px}
+      .wave{top:calc(var(--st) + 108px);font-size:12px}.wave small{display:none}
+      .spell-panel{top:calc(50% + 26px);bottom:auto;width:min(320px,calc(100vw - 32px));gap:4px}
+      .spell-panel #spellSequence{font-size:16px}.spell-panel .success{font-size:12px}.spell-panel #gestureDetail{font-size:10px}
+      #chargeHUD{padding:9px 12px;background:#0b1019e8}#chargeTrack{height:15px}#chargeLabel{font-size:13px}
+      .settings-panel{top:calc(var(--st,12px) + 60px);max-height:calc(100dvh - 90px - env(safe-area-inset-bottom));width:min(350px,calc(100vw - 28px))}
+      .guide-grid{grid-template-columns:1fr}.guide-panel{max-height:82dvh}.spell-card{grid-template-columns:1fr auto;align-items:center;gap:6px}.spell-card span{font-size:11px}
+    }
+    @media(orientation:portrait) and (max-width:360px){.brand b{font-size:12px}.brand small{font-size:7px}.top-actions button{padding:0 6px;font-size:10px}.combat{gap:6px;padding:8px 5px}.spell-panel #spellSequence{font-size:14px}}
+
     @media(orientation:landscape) and (max-height:420px){.sigil{width:60px;height:60px;margin-bottom:6px;font-size:24px}.card h1{font-size:26px}.card p{margin:6px 0 12px}.guide-panel{padding:12px}.spell-card{padding:7px}.guide-panel p{margin:8px 0}.spell-panel{bottom:var(--sb)}.combat{width:min(230px,29vw)}.brand b{font-size:15px}.top-actions button{min-height:40px}}
   </style>
 </head>
@@ -25,7 +39,7 @@
   <div id="world" aria-label="3D 虛擬魔法世界"></div>
   <video id="handVideo" muted autoplay playsinline aria-hidden="true"></video>
   <div class="hud">
-    <div class="top"><div class="brand"><b>MAGIC LAB</b><small>秘法試煉 · MODEL 7.0</small><div class="state" id="state">等待啟動</div></div><div class="top-actions"><button id="battleToggle" class="primary">開始戰鬥</button><button id="guideToggle">法術書</button><button id="settingsToggle" aria-label="設定" aria-expanded="false">⚙</button></div></div>
+    <div class="top"><div class="brand"><b>MAGIC LAB</b><small>秘法試煉 · MODEL 7.1</small><div class="state" id="state">等待啟動</div></div><div class="top-actions"><button id="battleToggle" class="primary">開始戰鬥</button><button id="guideToggle">法術書</button><button id="settingsToggle" aria-label="設定" aria-expanded="false">⚙</button></div></div>
     <div class="wave"><small>TRIAL</small><span id="waveState">戰鬥待命</span></div>
     <div class="combat"><div class="combat-row"><span>HP</span><span class="meter"><i class="hp" id="hpBar"></i></span><span id="hpText">100</span></div><div class="combat-row"><span>MP</span><span class="meter"><i class="mana" id="manaBar"></i></span><span id="manaText">100</span></div></div>
     <div class="crosshair"></div>
@@ -470,7 +484,7 @@
       if(!Number.isFinite(reference)||reference<.015){virtualHand.visible=false;return;}
       const targetScale=.245/reference;
       const halfHeight=Math.tan(THREE.MathUtils.degToRad(camera.fov*.5))*1.12;
-      const anchor=new THREE.Vector3(halfHeight*camera.aspect*.72,-halfHeight*.52,-1.12);
+      const portrait=camera.aspect<1;const anchor=new THREE.Vector3(halfHeight*camera.aspect*(portrait?.82:.72),-halfHeight*(portrait?.70:.52),-1.12);
       for(const joint of virtualJoints)joint.position.sub(wristOrigin).multiplyScalar(targetScale).add(anchor);
       const palmSpan=.145,baseRadius=Math.max(.011,palmSpan*.083);
       knuckleCenter.set(0,0,0);for(const index of [5,9,13,17])knuckleCenter.add(virtualJoints[index].position);knuckleCenter.multiplyScalar(.25);
