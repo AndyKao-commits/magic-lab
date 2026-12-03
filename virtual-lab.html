@@ -16,7 +16,7 @@
   <div id="world" aria-label="3D 虛擬魔法世界"></div>
   <video id="handVideo" muted autoplay playsinline aria-hidden="true"></video>
   <div class="hud">
-    <div class="top"><div class="brand"><b>MAGIC LAB</b><small>VIRTUAL HAND · MODEL 2.2</small></div><div class="state" id="state">等待啟動</div></div>
+    <div class="top"><div class="brand"><b>MAGIC LAB</b><small>VIRTUAL HAND · MODEL 2.3</small></div><div class="state" id="state">等待啟動</div></div>
     <div class="combat"><div class="combat-row"><span>HP</span><span class="meter"><i class="hp" id="hpBar"></i></span><span id="hpText">100</span></div><div class="combat-row"><span>MP</span><span class="meter"><i class="mana" id="manaBar"></i></span><span id="manaText">100</span></div><div class="combat-foot"><span id="waveState">戰鬥待命</span><span class="combat-actions"><button id="guideToggle">魔法表</button><button id="battleToggle">開始戰鬥</button></span></div></div>
     <div class="crosshair"></div>
     <div class="spell-panel"><strong id="gestureState">手印 —</strong><span id="gestureDetail">AI 3.0 等待右手</span><br><span id="spellSequence">結印尚未開始</span><br><span class="success" id="spellResult">六種魔法待命</span></div>
@@ -74,10 +74,10 @@
     const handConnections=[[0,1],[1,2],[2,3],[3,4],[5,6],[6,7],[7,8],[9,10],[10,11],[11,12],[13,14],[14,15],[15,16],[17,18],[18,19],[19,20]];
     const handThickness=[.13,.12,.105,.09,.12,.1,.082,.125,.103,.085,.115,.095,.078,.1,.084,.07];
     const virtualHand=new THREE.Group();virtualHand.visible=false;virtualHand.renderOrder=20;camera.add(virtualHand);
-    const handSkin=new THREE.MeshStandardMaterial({color:0xc9a39d,emissive:0x332244,emissiveIntensity:.34,roughness:.62,metalness:.02,depthTest:false,side:THREE.DoubleSide});
+    const handSkin=new THREE.MeshStandardMaterial({color:0xc9a39d,emissive:0x332244,emissiveIntensity:.34,roughness:.62,metalness:.02,depthTest:true,depthWrite:true,side:THREE.DoubleSide});
     const handPalmMaterial=handSkin.clone();handPalmMaterial.color.setHex(0xbc918d);handPalmMaterial.roughness=.7;
-    const handNailMaterial=new THREE.MeshStandardMaterial({color:0xe7c6c7,emissive:0x42263d,emissiveIntensity:.18,roughness:.42,metalness:.02,depthTest:false});
-    const handAccent=new THREE.MeshBasicMaterial({color:0x8ee7df,transparent:true,opacity:.78,depthTest:false,side:THREE.DoubleSide});
+    const handNailMaterial=new THREE.MeshStandardMaterial({color:0xe7c6c7,emissive:0x42263d,emissiveIntensity:.18,roughness:.42,metalness:.02,depthTest:true,depthWrite:true});
+    const handAccent=new THREE.MeshBasicMaterial({color:0x8ee7df,transparent:true,opacity:.78,depthTest:true,depthWrite:false,side:THREE.DoubleSide});
     const virtualJoints=Array.from({length:21},()=>{const anchor=new THREE.Object3D();virtualHand.add(anchor);return anchor});
     const fingerGeometry=new THREE.CapsuleGeometry(.5,1,3,8),knuckleGeometry=new THREE.SphereGeometry(1,10,7);
     const virtualBones=handConnections.map((connection,i)=>{const bone=new THREE.Mesh(fingerGeometry,handSkin);bone.userData.thickness=handThickness[i];bone.renderOrder=21;virtualHand.add(bone);return bone});
