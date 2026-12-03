@@ -16,7 +16,7 @@
   <div id="world" aria-label="3D 虛擬魔法世界"></div>
   <video id="handVideo" muted autoplay playsinline aria-hidden="true"></video>
   <div class="hud">
-    <div class="top"><div class="brand"><b>MAGIC LAB</b><small>VIRTUAL HAND · MODEL 4.3</small></div><div class="state" id="state">等待啟動</div></div>
+    <div class="top"><div class="brand"><b>MAGIC LAB</b><small>VIRTUAL HAND · MODEL 4.4</small></div><div class="state" id="state">等待啟動</div></div>
     <div class="combat"><div class="combat-row"><span>HP</span><span class="meter"><i class="hp" id="hpBar"></i></span><span id="hpText">100</span></div><div class="combat-row"><span>MP</span><span class="meter"><i class="mana" id="manaBar"></i></span><span id="manaText">100</span></div><div class="combat-foot"><span id="waveState">戰鬥待命</span><span class="combat-actions"><button id="guideToggle">魔法表</button><button id="battleToggle">開始戰鬥</button></span></div></div>
     <div class="crosshair"></div>
     <div class="spell-panel"><strong id="gestureState">手印 —</strong><span id="gestureDetail">AI 3.0 等待右手</span><br><span id="spellSequence">結印尚未開始</span><br><span class="success" id="spellResult">六種魔法待命</span></div>
@@ -107,7 +107,7 @@
       const profile=[[-.10,.30,.19],[0,.32,.21],[.18,.31,.20],[.36,.33,.22],[.65,.39,.26],[1,.46,.31],[1.4,.52,.35],[1.8,.56,.39],[2.3,.58,.41],[2.8,.57,.40]];
       const curve=new THREE.CatmullRomCurve3(profile.map(([y,x,z])=>new THREE.Vector3(x,y,z)),false,'centripetal');
       for(let j=0;j<=rings;j++){const t=j/rings,p=curve.getPoint(t);for(let k=0;k<=sides;k++){const a=k/sides*Math.PI*2,bulge=Math.sin(Math.PI*t)*.018*Math.cos(2*a+.7*t);const blend=wristFit?Math.max(0,1-t*4)**2:0;const rx=p.x*(1-blend)+(wristFit?.rx||p.x)*blend,rz=p.z*(1-blend)+(wristFit?.rz||p.z)*blend;positions.push(Math.cos(a)*(rx+bulge)+(wristFit?.cx||0)*blend,p.y+(wristFit?.y||0),Math.sin(a)*(rz+bulge)+(wristFit?.cz||0)*blend);uv.push(k/sides,t);}}
-      for(let j=0;j<rings;j++)for(let k=0;k<sides;k++){const a=j*(sides+1)+k,b=a+sides+1;indices.push(a,b,a+1,b,b+1,a+1);}
+      for(let j=0;j<rings;j++)for(let k=0;k<sides;k++){const a=j*(sides+1)+k,b=a+sides+1;indices.push(a,a+1,b,b,a+1,b+1);}
       const g=new THREE.BufferGeometry();g.setAttribute('position',new THREE.Float32BufferAttribute(positions,3));g.setAttribute('uv',new THREE.Float32BufferAttribute(uv,2));g.setIndex(indices);g.computeVertexNormals();return g;
     }
     const forearm=new THREE.Mesh(sculptedArmGeometry(),forearmMat);virtualHand.add(forearm);
@@ -177,8 +177,8 @@
           n.onBeforeCompile=shader=>{
             shader.uniforms.runeTransform={value:runeTransform};shader.uniforms.runeSpan={value:span};
             shader.vertexShader=shader.vertexShader.replace('#include <common>','#include <common>\nuniform mat4 runeTransform; varying vec3 vSkinLocal; varying vec3 vRunePoint; varying vec3 vRuneNormal;').replace('#include <begin_vertex>','#include <begin_vertex>\nvSkinLocal=position; vRunePoint=(runeTransform*vec4(position,1.0)).xyz; vRuneNormal=normalize(mat3(runeTransform)*normal);');
-            shader.fragmentShader=shader.fragmentShader.replace('#include <common>','#include <common>\nuniform float runeSpan; varying vec3 vSkinLocal; varying vec3 vRunePoint; varying vec3 vRuneNormal;').replace('#include <color_fragment>','#include <color_fragment>\nfloat skinTone=sin(vSkinLocal.x*37.0+sin(vSkinLocal.y*29.0))*sin(vSkinLocal.z*31.0); diffuseColor.rgb *= vec3(1.0+skinTone*0.025,1.0+skinTone*0.045,1.0+skinTone*0.05);\nvec2 rp=(vRunePoint.xy/runeSpan-vec2(0.0,0.38))*3.6; float rr=length(rp); float aa=atan(rp.y,rp.x); float ring=min(abs(rr-0.68),abs(rr-0.48)); float star=abs(rr-(0.34+0.14*cos(6.0*aa))); float groove=(1.0-smoothstep(0.012,0.038,min(ring,star)))*smoothstep(0.15,0.65,-vRuneNormal.z); diffuseColor.rgb=mix(diffuseColor.rgb,vec3(0.055,0.16,0.14),groove*0.88);');
-            shader.fragmentShader=shader.fragmentShader.replace('#include <emissivemap_fragment>','#include <emissivemap_fragment>\ntotalEmissiveRadiance+=vec3(0.025,0.16,0.13)*groove;');
+            shader.fragmentShader=shader.fragmentShader.replace('#include <common>','#include <common>\nuniform float runeSpan; varying vec3 vSkinLocal; varying vec3 vRunePoint; varying vec3 vRuneNormal;').replace('#include <color_fragment>','#include <color_fragment>\nfloat skinTone=sin(vSkinLocal.x*37.0+sin(vSkinLocal.y*29.0))*sin(vSkinLocal.z*31.0); diffuseColor.rgb *= vec3(1.0+skinTone*0.025,1.0+skinTone*0.045,1.0+skinTone*0.05);\nvec2 rp=(vRunePoint.xy/runeSpan-vec2(0.0,0.43))*3.6; float rr=length(rp); float aa=atan(rp.y,rp.x); float ring=min(abs(rr-0.68),abs(rr-0.48)); float star=abs(rr-(0.34+0.14*cos(6.0*aa))); float groove=(1.0-smoothstep(0.012,0.038,min(ring,star)))*smoothstep(0.05,0.4,-vRuneNormal.z); diffuseColor.rgb=mix(diffuseColor.rgb,vec3(0.055,0.16,0.14),groove*0.88);');
+            shader.fragmentShader=shader.fragmentShader.replace('#include <emissivemap_fragment>','#include <emissivemap_fragment>\ntotalEmissiveRadiance+=vec3(0.08,0.55,0.43)*groove;');
           };return n;};o.material=Array.isArray(o.material)?o.material.map(refine):refine(o.material);}});
         // Measure the rest mesh near its proximal end, in the same reflected palm frame used at runtime.
         // Extract actual proximal mesh boundary, rather than estimating an elliptical seam.
@@ -224,10 +224,24 @@
               uv.push(k/N,t);
             }
           }
-          for(let j=0;j<R;j++)for(let k=0;k<N;k++){const a=j*(N+1)+k,b=a+N+1;indices.push(a,b,a+1,b,b+1,a+1);}
+          for(let j=0;j<R;j++)for(let k=0;k<N;k++){const a=j*(N+1)+k,b=a+N+1;indices.push(a,a+1,b,b,a+1,b+1);}
           const g=new THREE.BufferGeometry();g.setAttribute('position',new THREE.Float32BufferAttribute(vertices,3));g.setAttribute('uv',new THREE.Float32BufferAttribute(uv,2));g.setIndex(indices);g.computeVertexNormals();forearm.geometry.dispose();forearm.geometry=g;
-        }else{
-          console.warn('No open proximal wrist boundary; using fitted forearm fallback.');
+         }else{
+          // Closed wrist cap: derive a cross-section from triangle/plane intersections.
+          const cuts=[];
+          gltf.scene.traverse(o=>{
+            if(!o.isSkinnedMesh)return;
+            const g=o.geometry,a=g.attributes.position,idx=g.index,transform=rigHolder.matrixWorld.clone().invert().multiply(o.matrixWorld);
+            const pts=Array.from({length:a.count},(_,v)=>new THREE.Vector3().fromBufferAttribute(a,v).applyMatrix4(transform).sub(w).applyMatrix4(invBasis).divideScalar(span));
+            let low=Infinity;for(const q of pts)low=Math.min(low,q.y);
+            const plane=low+.045,count=idx?idx.count:a.count;
+            for(let j=0;j<count;j+=3){const tri=[0,1,2].map(k=>pts[idx?idx.getX(j+k):j+k]);for(let k=0;k<3;k++){const a=tri[k],b=tri[(k+1)%3];if((a.y-plane)*(b.y-plane)<0)cuts.push(a.clone().lerp(b,(plane-a.y)/(b.y-a.y)));}}
+          });
+          if(cuts.length>=8){
+            const xs=cuts.map(q=>-q.x),zs=cuts.map(q=>-q.z),loX=Math.min(...xs),hiX=Math.max(...xs),loZ=Math.min(...zs),hiZ=Math.max(...zs);
+            const fit={rx:(hiX-loX)*.49,rz:(hiZ-loZ)*.49,cx:(loX+hiX)/2,cz:(loZ+hiZ)/2,y:-cuts[0].y+.07};
+            if(fit.rx>.06&&fit.rz>.04){forearm.geometry.dispose();forearm.geometry=sculptedArmGeometry(fit);}
+          }
         }
         humanRig={w,basis,span,digits};
       }catch(e){console.warn('Human hand asset unavailable; using procedural fallback',e);rigHolder.clear();rigHolder.visible=false;}
