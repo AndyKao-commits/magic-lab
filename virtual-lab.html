@@ -16,7 +16,7 @@
   <div id="world" aria-label="3D 虛擬魔法世界"></div>
   <video id="handVideo" muted autoplay playsinline aria-hidden="true"></video>
   <div class="hud">
-    <div class="top"><div class="brand"><b>MAGIC LAB</b><small>VIRTUAL HAND · MODEL 5.1</small></div><div class="state" id="state">等待啟動</div></div>
+    <div class="top"><div class="brand"><b>MAGIC LAB</b><small>VIRTUAL HAND · MODEL 5.2</small></div><div class="state" id="state">等待啟動</div></div>
     <div class="combat"><div class="combat-row"><span>HP</span><span class="meter"><i class="hp" id="hpBar"></i></span><span id="hpText">100</span></div><div class="combat-row"><span>MP</span><span class="meter"><i class="mana" id="manaBar"></i></span><span id="manaText">100</span></div><div class="combat-foot"><span id="waveState">戰鬥待命</span><span class="combat-actions"><button id="guideToggle">魔法表</button><button id="battleToggle">開始戰鬥</button></span></div></div>
     <div class="crosshair"></div>
     <div class="spell-panel"><strong id="gestureState">手印 —</strong><span id="gestureDetail">AI 3.0 等待右手</span><br><span id="spellSequence">結印尚未開始</span><br><span class="success" id="spellResult">六種魔法待命</span></div>
@@ -271,7 +271,7 @@
       const {w,basis,span,digits}=humanRig,at=i=>virtualJoints[i].position;
       const target=rigBasis(at(0),at(5),at(9),at(17));
       if(!target)return;const rotation=target.multiply(basis.clone().invert());
-      const scale=at(5).distanceTo(at(17))/span;
+      const scale=.145/span;
       if(!Number.isFinite(scale)||scale<=0)return;
       rigHolder.quaternion.setFromRotationMatrix(rotation);rigHolder.scale.set(scale,scale,scale);
       // Reflect the asset across its calibrated palm plane, not the tracking coordinates.
@@ -303,7 +303,17 @@
     loadHumanRig();
     function updateVirtualHand(points){
       for(let i=0;i<21;i++)mapVirtualPoint(points[i],points[0],virtualJoints[i].position);
-      const palmSpan=virtualJoints[5].position.distanceTo(virtualJoints[17].position),baseRadius=Math.max(.011,palmSpan*.083);
+      // Keep the avatar wrist at a fixed camera-space anchor, normalizing by palm bone lengths rather than camera distance.
+      const wristOrigin=virtualJoints[0].position.clone();
+      const spanMeasure=virtualJoints[5].position.distanceTo(virtualJoints[17].position);
+      const lengthMeasure=[5,9,13,17].reduce((sum,j)=>sum+virtualJoints[j].position.distanceTo(wristOrigin),0)/4;
+      const reference=Math.sqrt(spanMeasure*spanMeasure+lengthMeasure*lengthMeasure);
+      if(!Number.isFinite(reference)||reference<.015){virtualHand.visible=false;return;}
+      const targetScale=.245/reference;
+      const halfHeight=Math.tan(THREE.MathUtils.degToRad(camera.fov*.5))*1.12;
+      const anchor=new THREE.Vector3(halfHeight*camera.aspect*.43,-halfHeight*.48,-1.12);
+      for(const joint of virtualJoints)joint.position.sub(wristOrigin).multiplyScalar(targetScale).add(anchor);
+      const palmSpan=.145,baseRadius=Math.max(.011,palmSpan*.083);
       knuckleCenter.set(0,0,0);for(const index of [5,9,13,17])knuckleCenter.add(virtualJoints[index].position);knuckleCenter.multiplyScalar(.25);
       handRight.subVectors(virtualJoints[17].position,virtualJoints[5].position).normalize();handUp.subVectors(knuckleCenter,virtualJoints[0].position).normalize();palmNormal.crossVectors(handRight,handUp).normalize();
       if(!Number.isFinite(palmNormal.x)||palmNormal.lengthSq()<.5){virtualHand.visible=false;return}palmNormal.negate();dorsalNormal.copy(palmNormal).negate();
