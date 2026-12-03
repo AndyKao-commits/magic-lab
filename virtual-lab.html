@@ -16,7 +16,7 @@
   <div id="world" aria-label="3D 虛擬魔法世界"></div>
   <video id="handVideo" muted autoplay playsinline aria-hidden="true"></video>
   <div class="hud">
-    <div class="top"><div class="brand"><b>MAGIC LAB</b><small>VIRTUAL HAND · MODEL 5.8</small></div><div class="state" id="state">等待啟動</div></div>
+    <div class="top"><div class="brand"><b>MAGIC LAB</b><small>VIRTUAL HAND · MODEL 5.9</small></div><div class="state" id="state">等待啟動</div></div>
     <div class="combat"><div class="combat-row"><span>HP</span><span class="meter"><i class="hp" id="hpBar"></i></span><span id="hpText">100</span></div><div class="combat-row"><span>MP</span><span class="meter"><i class="mana" id="manaBar"></i></span><span id="manaText">100</span></div><div class="combat-foot"><span id="waveState">戰鬥待命</span><span class="combat-actions"><button id="guideToggle">魔法表</button><button id="battleToggle">開始戰鬥</button></span></div></div>
     <div class="crosshair"></div>
     <div class="spell-panel"><strong id="gestureState">手印 —</strong><span id="gestureDetail">AI 3.0 等待右手</span><br><span id="spellSequence">結印尚未開始</span><br><span class="success" id="spellResult">六種魔法待命</span></div>
@@ -187,8 +187,8 @@
         // Avoid mixing camera/world transforms with the unskinned material coordinates.
         const attr=o.geometry.attributes.position;
         o.geometry.computeBoundingBox();
-        const bounds=o.geometry.boundingBox,centerX=bounds.min.x+(bounds.max.x-bounds.min.x)*.50,centerZ=bounds.max.z-(bounds.max.z-bounds.min.z)*.24;
-        const width=.066,projectedUV=[];
+        const bounds=o.geometry.boundingBox,centerX=.035,centerZ=-.097;
+        const width=.060,projectedUV=[];
         let coverage=0;
         for(let k=0;k<attr.count;k++){
           const u=.5+(attr.getX(k)-centerX)/width,v=.5+(attr.getZ(k)-centerZ)/width;
@@ -204,8 +204,20 @@
         }
         const colorMap=makeRuneMap('#c68e70','#004b3d'),glowMap=makeRuneMap('#000000','#56ffcf');
         const refine=m=>new THREE.MeshStandardMaterial({color:0xffffff,map:colorMap,emissive:0xffffff,emissiveMap:glowMap,emissiveIntensity:1.5,roughness:.7,metalness:0,side:THREE.DoubleSide});
-        rigStatus='GLB · 符文覆蓋 '+coverage+' 頂點';
-        o.material=Array.isArray(o.material)?o.material.map(refine):refine(o.material);}});
+        // Separate anatomical surfaces in bind space; no rune on the palmar material.
+        const geo=o.geometry,normal=geo.attributes.normal,index=geo.index,plain=[],dorsal=[];
+        const count=index?index.count:attr.count;
+        for(let k=0;k<count;k+=3){
+          const ids=[0,1,2].map(j=>index?index.getX(k+j):k+j);
+          const ny=ids.reduce((sum,j)=>sum+normal.getY(j),0)/3;
+          const x=ids.reduce((sum,j)=>sum+attr.getX(j),0)/3,z=ids.reduce((sum,j)=>sum+attr.getZ(j),0)/3;
+          const isDorsal=ny<-.12&&Math.hypot(x-centerX,z-centerZ)<.045;
+          (isDorsal?dorsal:plain).push(...ids);
+        }
+        geo.setIndex(plain.concat(dorsal));geo.clearGroups();
+        geo.addGroup(0,plain.length,0);geo.addGroup(plain.length,dorsal.length,1);
+        o.material=[new THREE.MeshStandardMaterial({color:0xc68e70,roughness:.7,metalness:0,side:THREE.DoubleSide}),refine(null)];
+        rigStatus='GLB · 手背符文 '+(dorsal.length/3)+' 面';}});
         runeReady=true;
         }catch(e){rigStatus='GLB · 符文錯誤：'+String(e.message||e);console.warn(rigStatus,e);}
         humanRig={w,basis,span,digits};
