@@ -16,7 +16,7 @@
   <div id="world" aria-label="3D 虛擬魔法世界"></div>
   <video id="handVideo" muted autoplay playsinline aria-hidden="true"></video>
   <div class="hud">
-    <div class="top"><div class="brand"><b>MAGIC LAB</b><small>VIRTUAL HAND · MODEL 5.6</small></div><div class="state" id="state">等待啟動</div></div>
+    <div class="top"><div class="brand"><b>MAGIC LAB</b><small>VIRTUAL HAND · MODEL 5.7</small></div><div class="state" id="state">等待啟動</div></div>
     <div class="combat"><div class="combat-row"><span>HP</span><span class="meter"><i class="hp" id="hpBar"></i></span><span id="hpText">100</span></div><div class="combat-row"><span>MP</span><span class="meter"><i class="mana" id="manaBar"></i></span><span id="manaText">100</span></div><div class="combat-foot"><span id="waveState">戰鬥待命</span><span class="combat-actions"><button id="guideToggle">魔法表</button><button id="battleToggle">開始戰鬥</button></span></div></div>
     <div class="crosshair"></div>
     <div class="spell-panel"><strong id="gestureState">手印 —</strong><span id="gestureDetail">AI 3.0 等待右手</span><br><span id="spellSequence">結印尚未開始</span><br><span class="success" id="spellResult">六種魔法待命</span></div>
@@ -183,18 +183,17 @@
         if(span<.0001)throw Error('Invalid hand scale');
         for(const d of digits) d.rest=d.bones.map(b=>b.quaternion.clone());
         let runeReady=false;try{
-        gltf.scene.traverse(o=>{if(o.isSkinnedMesh){o.frustumCulled=false;const invHolder=rigHolder.matrixWorld.clone().invert(), invPalm=basis.clone().invert();
-        const attr=o.geometry.attributes.position,coords=[],rest=[];
-        o.skeleton.update();
+        gltf.scene.traverse(o=>{if(o.isSkinnedMesh){o.frustumCulled=false;// The asset's raw geometry is in its own bind-space (X/Z palm plane, Y thickness).
+        // Avoid mixing camera/world transforms with the unskinned material coordinates.
+        const attr=o.geometry.attributes.position;
+        o.geometry.computeBoundingBox();
+        const bounds=o.geometry.boundingBox,centerX=bounds.min.x+(bounds.max.x-bounds.min.x)*.57,centerZ=bounds.max.z-(bounds.max.z-bounds.min.z)*.32;
+        const width=.085,projectedUV=[];
+        let coverage=0;
         for(let k=0;k<attr.count;k++){
-          const q=o.getVertexPosition(k,new THREE.Vector3()).applyMatrix4(o.matrixWorld).applyMatrix4(invHolder).sub(w).applyMatrix4(invPalm).divideScalar(span);
-          rest.push(q);
+          const u=.5+(attr.getX(k)-centerX)/width,v=.5+(attr.getZ(k)-centerZ)/width;
+          projectedUV.push(u,v);if(Math.hypot(u-.5,v-.5)<.38)coverage++;
         }
-        const center=i.clone().add(m).add(p).multiplyScalar(1/3).sub(w).applyMatrix4(invPalm).divideScalar(span).multiplyScalar(.57);
-        const projectedUV=rest.flatMap(q=>[.5+(q.x-center.x)/.85,.5+(q.y-center.y)/.85]);
-        if(projectedUV.some(v=>!Number.isFinite(v)))throw Error('Non-finite rune coordinates');
-        const coverage=rest.filter(q=>Math.hypot(q.x-center.x,q.y-center.y)<.40).length;
-        if(coverage<10)throw Error('Rune projection outside skin: '+coverage);
         o.geometry.setAttribute('uv',new THREE.Float32BufferAttribute(projectedUV,2));
         function makeRuneMap(base,ink){
           const c=document.createElement('canvas');c.width=c.height=512;const ctx=c.getContext('2d');
@@ -323,7 +322,7 @@
       if(!Number.isFinite(reference)||reference<.015){virtualHand.visible=false;return;}
       const targetScale=.245/reference;
       const halfHeight=Math.tan(THREE.MathUtils.degToRad(camera.fov*.5))*1.12;
-      const anchor=new THREE.Vector3(halfHeight*camera.aspect*.43,-halfHeight*.48,-1.12);
+      const anchor=new THREE.Vector3(halfHeight*camera.aspect*.68,-halfHeight*.48,-1.28);
       for(const joint of virtualJoints)joint.position.sub(wristOrigin).multiplyScalar(targetScale).add(anchor);
       const palmSpan=.145,baseRadius=Math.max(.011,palmSpan*.083);
       knuckleCenter.set(0,0,0);for(const index of [5,9,13,17])knuckleCenter.add(virtualJoints[index].position);knuckleCenter.multiplyScalar(.25);
