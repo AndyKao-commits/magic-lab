@@ -16,7 +16,7 @@
   <div id="world" aria-label="3D 虛擬魔法世界"></div>
   <video id="handVideo" muted autoplay playsinline aria-hidden="true"></video>
   <div class="hud">
-    <div class="top"><div class="brand"><b>MAGIC LAB</b><small>VIRTUAL HAND · MODEL 5.5</small></div><div class="state" id="state">等待啟動</div></div>
+    <div class="top"><div class="brand"><b>MAGIC LAB</b><small>VIRTUAL HAND · MODEL 5.6</small></div><div class="state" id="state">等待啟動</div></div>
     <div class="combat"><div class="combat-row"><span>HP</span><span class="meter"><i class="hp" id="hpBar"></i></span><span id="hpText">100</span></div><div class="combat-row"><span>MP</span><span class="meter"><i class="mana" id="manaBar"></i></span><span id="manaText">100</span></div><div class="combat-foot"><span id="waveState">戰鬥待命</span><span class="combat-actions"><button id="guideToggle">魔法表</button><button id="battleToggle">開始戰鬥</button></span></div></div>
     <div class="crosshair"></div>
     <div class="spell-panel"><strong id="gestureState">手印 —</strong><span id="gestureDetail">AI 3.0 等待右手</span><br><span id="spellSequence">結印尚未開始</span><br><span class="success" id="spellResult">六種魔法待命</span></div>
@@ -182,6 +182,7 @@
         const basis=rigBasis(w,i,m,p),span=i.distanceTo(p);if(!basis)throw Error("Invalid rest basis");
         if(span<.0001)throw Error('Invalid hand scale');
         for(const d of digits) d.rest=d.bones.map(b=>b.quaternion.clone());
+        let runeReady=false;try{
         gltf.scene.traverse(o=>{if(o.isSkinnedMesh){o.frustumCulled=false;const invHolder=rigHolder.matrixWorld.clone().invert(), invPalm=basis.clone().invert();
         const attr=o.geometry.attributes.position,coords=[],rest=[];
         o.skeleton.update();
@@ -206,6 +207,11 @@
         const refine=m=>new THREE.MeshStandardMaterial({color:0xffffff,map:colorMap,emissive:0xffffff,emissiveMap:glowMap,emissiveIntensity:1.5,roughness:.7,metalness:0,side:THREE.DoubleSide});
         rigStatus='GLB · 符文覆蓋 '+coverage+' 頂點';
         o.material=Array.isArray(o.material)?o.material.map(refine):refine(o.material);}});
+        runeReady=true;
+        }catch(e){rigStatus='GLB · 符文錯誤：'+String(e.message||e);console.warn(rigStatus,e);}
+        humanRig={w,basis,span,digits};
+        if(runeReady)rigStatus+=' · 已載入';
+        try{
         // Measure the rest mesh near its proximal end, in the same reflected palm frame used at runtime.
         // Extract actual proximal mesh boundary, rather than estimating an elliptical seam.
         const invBasis=basis.clone().invert();
@@ -269,7 +275,7 @@
             if(fit.rx>.06&&fit.rx<.65&&fit.rz>.04&&fit.rz<.45&&Math.abs(fit.y)<.5){forearm.geometry.dispose();forearm.geometry=sculptedArmGeometry(fit);}
           }
         }
-        humanRig={w,basis,span,digits};rigStatus+=" · 已載入";
+        }catch(e){console.warn("Forearm fit skipped",e);rigStatus+=" · 前臂備援";}
       }catch(e){rigStatus='GLB 備援：'+String(e.message||e).slice(0,80);console.warn('Human hand asset unavailable; using procedural fallback',e);rigHolder.clear();rigHolder.visible=false;}
     }
     function driveHumanRig(){
@@ -345,7 +351,7 @@
     }
     function stopHandTracking(message='右手追蹤已停止'){handStream?.getTracks().forEach(track=>track.stop());handStream=null;handVideo.srcObject=null;handLastVideo=-1;handLock=null;smoothedHand=null;virtualHand.visible=false;setTrackingPerformance(false);resetGesture();if(battleActive)endBattle('追蹤停止，戰鬥中止');if(autoCasting||spellArmed){cancelSpell('追蹤已停止，結印取消');spellResult.textContent='請重新開始'}clearHandCanvas();$('handPanel').classList.add('off');handState.textContent=message;handPerf.textContent='前鏡頭未使用';$('handToggle').textContent='啟動右手追蹤';$('handToggle').disabled=false}
     async function startHandTracking(){if(handStarting||handStream)return;handStarting=true;$('handToggle').disabled=true;$('handPanel').classList.remove('off');handState.textContent='載入手部模型…';handPerf.textContent='前置鏡頭影像保持隱藏';try{if(!handTracker){const {FilesetResolver,HandLandmarker}=await import('https://cdn.jsdelivr.net/npm/@mediapipe/tasks-vision@0.10.22-rc.20250304/+esm');const files=await FilesetResolver.forVisionTasks('https://cdn.jsdelivr.net/npm/@mediapipe/tasks-vision@0.10.22-rc.20250304/wasm');const create=delegate=>HandLandmarker.createFromOptions(files,{baseOptions:{delegate,modelAssetPath:'https://storage.googleapis.com/mediapipe-models/hand_landmarker/hand_landmarker/float16/1/hand_landmarker.task'},runningMode:'VIDEO',numHands:2,minHandDetectionConfidence:.6,minHandPresenceConfidence:.6,minTrackingConfidence:.6});try{handTracker=await create('GPU');handDelegate='GPU'}catch{handTracker=await create('CPU');handDelegate='CPU'}}let stream;try{stream=await navigator.mediaDevices.getUserMedia({video:{facingMode:{exact:'user'},width:{ideal:480},height:{ideal:360},frameRate:{ideal:20,max:24}},audio:false})}catch(error){if(error.name!=='OverconstrainedError'&&error.name!=='NotFoundError')throw error;stream=await navigator.mediaDevices.getUserMedia({video:{facingMode:'user',width:{ideal:480},height:{ideal:360},frameRate:{ideal:20,max:24}},audio:false})}handStream=stream;setTrackingPerformance(true);handVideo.srcObject=stream;await handVideo.play();handLastVideo=-1;handLastSeen=0;$('handToggle').textContent='停止右手追蹤';handState.textContent='請將右手放入前鏡頭';handPerf.textContent=`${handDelegate} · 效能模式 · 影像已隱藏`}catch(error){stopHandTracking('啟動失敗');handPerf.textContent=error.name+': '+error.message}finally{handStarting=false;$('handToggle').disabled=false}}
-    function processHandFrame(now){if(!handStream||!handTracker||handVideo.readyState<2||handVideo.currentTime===handLastVideo||now-handLastInference<50)return;handLastVideo=handVideo.currentTime;handLastInference=now;const started=performance.now();let result;try{result=handTracker.detectForVideo(handVideo,now)}catch(error){stopHandTracking('追蹤發生錯誤');handPerf.textContent=error.message;return}handInferenceMs=performance.now()-started;const right=selectRightHand(result);if(right){const points=smoothLandmarks(mirrorLandmarks(right.landmarks),now);handLastSeen=now;drawHand(points);updateVirtualHand(points);updateGesture(points,now);$('handPanel').classList.remove('off');handState.textContent=rigStatus;handPerf.textContent=`${handDelegate} · ${handInferenceMs.toFixed(0)} ms · 效能模式`}else if(now-handLastSeen>220){const rejectedLeft=(result.handedness||[]).some(list=>list?.[0]?.categoryName==='Left'&&(list[0].score||0)>=.5);handLock=null;smoothedHand=null;virtualHand.visible=false;resetGesture(rejectedLeft?'左手不參與結印':'等待右手重新入鏡');if(spellArmed)cancelSpell('追蹤中斷，右手回來後自動繼續',true);clearHandCanvas();$('handPanel').classList.add('off');handState.textContent=rejectedLeft?'已排除左手':'未辨識右手';handPerf.textContent=`${handDelegate} · ${handInferenceMs.toFixed(0)} ms · ${rejectedLeft?'只接受畫面右手':'等待右手'}`}}
+    function processHandFrame(now){if(!handStream||!handTracker||handVideo.readyState<2||handVideo.currentTime===handLastVideo||now-handLastInference<50)return;handLastVideo=handVideo.currentTime;handLastInference=now;const started=performance.now();let result;try{result=handTracker.detectForVideo(handVideo,now)}catch(error){stopHandTracking('追蹤發生錯誤');handPerf.textContent=error.message;return}handInferenceMs=performance.now()-started;const right=selectRightHand(result);if(right){const points=smoothLandmarks(mirrorLandmarks(right.landmarks),now);handLastSeen=now;drawHand(points);updateVirtualHand(points);updateGesture(points,now);$('handPanel').classList.remove('off');handState.textContent=rigStatus;handPerf.textContent=`${handDelegate} · ${handInferenceMs.toFixed(0)} ms · 效能模式`;sensor.textContent=rigStatus}else if(now-handLastSeen>220){const rejectedLeft=(result.handedness||[]).some(list=>list?.[0]?.categoryName==='Left'&&(list[0].score||0)>=.5);handLock=null;smoothedHand=null;virtualHand.visible=false;resetGesture(rejectedLeft?'左手不參與結印':'等待右手重新入鏡');if(spellArmed)cancelSpell('追蹤中斷，右手回來後自動繼續',true);clearHandCanvas();$('handPanel').classList.add('off');handState.textContent=rejectedLeft?'已排除左手':'未辨識右手';handPerf.textContent=`${handDelegate} · ${handInferenceMs.toFixed(0)} ms · ${rejectedLeft?'只接受畫面右手':'等待右手'}`}}
     function screenAngle(){const n=screen.orientation?.angle;return THREE.MathUtils.degToRad(Number.isFinite(n)?n:(Number(window.orientation)||0))}
     function orientationQuaternion(alpha,beta,gamma,orient){euler.set(beta,alpha,-gamma,'YXZ');sensorQuaternion.setFromEuler(euler);sensorQuaternion.multiply(q1);sensorQuaternion.multiply(q0.setFromAxisAngle(zee,-orient));return sensorQuaternion}
     function onOrientation(event){if(!Number.isFinite(event.alpha)||!Number.isFinite(event.beta)||!Number.isFinite(event.gamma))return;raw={alpha:event.alpha,beta:event.beta,gamma:event.gamma};orientationQuaternion(THREE.MathUtils.degToRad(raw.alpha),THREE.MathUtils.degToRad(raw.beta),THREE.MathUtils.degToRad(raw.gamma),screenAngle());sensorReady=true;if(!calibrated)recenter();sensor.textContent='體感視角運作中';angles.textContent=`α ${raw.alpha.toFixed(0)}°　β ${raw.beta.toFixed(0)}°　γ ${raw.gamma.toFixed(0)}°`}
