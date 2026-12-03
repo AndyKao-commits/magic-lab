@@ -16,7 +16,7 @@
   <div id="world" aria-label="3D 虛擬魔法世界"></div>
   <video id="handVideo" muted autoplay playsinline aria-hidden="true"></video>
   <div class="hud">
-    <div class="top"><div class="brand"><b>MAGIC LAB</b><small>VIRTUAL HAND · MODEL 5.3</small></div><div class="state" id="state">等待啟動</div></div>
+    <div class="top"><div class="brand"><b>MAGIC LAB</b><small>VIRTUAL HAND · MODEL 5.4</small></div><div class="state" id="state">等待啟動</div></div>
     <div class="combat"><div class="combat-row"><span>HP</span><span class="meter"><i class="hp" id="hpBar"></i></span><span id="hpText">100</span></div><div class="combat-row"><span>MP</span><span class="meter"><i class="mana" id="manaBar"></i></span><span id="manaText">100</span></div><div class="combat-foot"><span id="waveState">戰鬥待命</span><span class="combat-actions"><button id="guideToggle">魔法表</button><button id="battleToggle">開始戰鬥</button></span></div></div>
     <div class="crosshair"></div>
     <div class="spell-panel"><strong id="gestureState">手印 —</strong><span id="gestureDetail">AI 3.0 等待右手</span><br><span id="spellSequence">結印尚未開始</span><br><span class="success" id="spellResult">六種魔法待命</span></div>
@@ -190,19 +190,40 @@
           rest.push(q);
         }
         const center=i.clone().add(m).add(p).multiplyScalar(1/3).sub(w).applyMatrix4(invPalm).divideScalar(span).multiplyScalar(.57);
+        // Bake the rune into the original atlas, sampling the actual skinned rest positions.
+        const g=o.geometry,uv=g.attributes.uv,idx=g.index;
+        if(!uv)throw Error('Original UV missing');
+        const size=1024,canvas=document.createElement('canvas');canvas.width=canvas.height=size;
+        const glow=document.createElement('canvas');glow.width=glow.height=size;
+        const ctx=canvas.getContext('2d'),gc=glow.getContext('2d');
+        ctx.fillStyle='#c68e70';ctx.fillRect(0,0,size,size);gc.fillStyle='#000';gc.fillRect(0,0,size,size);
+        const image=ctx.getImageData(0,0,size,size),em=gc.getImageData(0,0,size,size);
         const radius=.30;
-        for(const q of rest)coords.push(.5+(q.x-center.x)/(radius*2.5),.5+(q.y-center.y)/(radius*2.5));
-        if(coords.some(v=>!Number.isFinite(v)))throw Error('Invalid rune projection');
-        o.geometry.setAttribute('uv',new THREE.Float32BufferAttribute(coords,2));
-        const canvas=document.createElement('canvas');canvas.width=canvas.height=512;const ctx=canvas.getContext('2d');
-        function drawRune(background,stroke){
-          ctx.fillStyle=background;ctx.fillRect(0,0,512,512);ctx.save();ctx.translate(256,256);ctx.strokeStyle=stroke;ctx.lineWidth=12;
-          for(const rr of [195,155]){ctx.beginPath();ctx.arc(0,0,rr,0,Math.PI*2);ctx.stroke();}
-          for(let j=0;j<2;j++){ctx.beginPath();for(let k=0;k<3;k++){const a=-Math.PI/2+j*Math.PI+k*Math.PI*2/3;const x=Math.cos(a)*140,y=Math.sin(a)*140;k?ctx.lineTo(x,y):ctx.moveTo(x,y);}ctx.closePath();ctx.stroke();}ctx.restore();
-          const t=new THREE.CanvasTexture(canvas);t.colorSpace=THREE.SRGBColorSpace;const copy=document.createElement('canvas');copy.width=copy.height=512;copy.getContext('2d').drawImage(canvas,0,0);t.image=copy;t.needsUpdate=true;return t;
+        let painted=0;
+        const count=idx?idx.count:attr.count;
+        for(let t=0;t<count;t+=3){
+          const ids=[0,1,2].map(k=>idx?idx.getX(t+k):t+k),q=ids.map(k=>rest[k]);
+          const U=ids.map(k=>uv.getX(k)*size),V=ids.map(k=>(1-uv.getY(k))*size);
+          const det=(V[1]-V[2])*(U[0]-U[2])+(U[2]-U[1])*(V[0]-V[2]);
+          if(Math.abs(det)<1e-8)continue;
+          const x0=Math.max(0,Math.floor(Math.min(...U))),x1=Math.min(size-1,Math.ceil(Math.max(...U))),y0=Math.max(0,Math.floor(Math.min(...V))),y1=Math.min(size-1,Math.ceil(Math.max(...V)));
+          for(let y=y0;y<=y1;y++)for(let x=x0;x<=x1;x++){
+            const l=((V[1]-V[2])*(x+.5-U[2])+(U[2]-U[1])*(y+.5-V[2]))/det;
+            const m=((V[2]-V[0])*(x+.5-U[2])+(U[0]-U[2])*(y+.5-V[2]))/det,n=1-l-m;
+            if(Math.min(l,m,n)<-.002)continue;
+            const px=(q[0].x*l+q[1].x*m+q[2].x*n-center.x)/radius,py=(q[0].y*l+q[1].y*m+q[2].y*n-center.y)/radius;
+            const rr=Math.hypot(px,py),aa=Math.atan2(py,px);
+            const d=Math.min(Math.abs(rr-.84),Math.abs(rr-.65),Math.abs(rr-(.39+.16*Math.cos(6*aa))));
+            if(d>.045)continue;
+            const k=(y*size+x)*4;image.data[k]=18;image.data[k+1]=123;image.data[k+2]=103;em.data[k]=65;em.data[k+1]=255;em.data[k+2]=205;painted++;
+          }
         }
-        const colorMap=drawRune('#c68e70','#007e61'), glowMap=drawRune('#000000','#39ffbd');
-        const refine=m=>new THREE.MeshStandardMaterial({color:0xffffff,map:colorMap,emissive:0xffffff,emissiveMap:glowMap,emissiveIntensity:1.25,roughness:.7,metalness:0,side:THREE.DoubleSide});
+        if(!painted)throw Error('Rune atlas bake produced no pixels');
+        ctx.putImageData(image,0,0);gc.putImageData(em,0,0);
+        const colorMap=new THREE.CanvasTexture(canvas),glowMap=new THREE.CanvasTexture(glow);colorMap.colorSpace=glowMap.colorSpace=THREE.SRGBColorSpace;
+        // Canvas rows were rasterized using 1-v; standard CanvasTexture flipY is correct.
+        const refine=m=>new THREE.MeshStandardMaterial({color:0xffffff,map:colorMap,emissive:0xffffff,emissiveMap:glowMap,emissiveIntensity:1.4,roughness:.7,metalness:0,side:THREE.DoubleSide});
+        console.info('Rune atlas pixels',painted);rigStatus='GLB · 符文像素 '+painted;
         o.material=Array.isArray(o.material)?o.material.map(refine):refine(o.material);}});
         // Measure the rest mesh near its proximal end, in the same reflected palm frame used at runtime.
         // Extract actual proximal mesh boundary, rather than estimating an elliptical seam.
@@ -267,7 +288,7 @@
             if(fit.rx>.06&&fit.rx<.65&&fit.rz>.04&&fit.rz<.45&&Math.abs(fit.y)<.5){forearm.geometry.dispose();forearm.geometry=sculptedArmGeometry(fit);}
           }
         }
-        humanRig={w,basis,span,digits};rigStatus="GLB · 符文材質已載入";
+        humanRig={w,basis,span,digits};rigStatus+=" · 已載入";
       }catch(e){rigStatus='GLB 備援：'+String(e.message||e).slice(0,80);console.warn('Human hand asset unavailable; using procedural fallback',e);rigHolder.clear();rigHolder.visible=false;}
     }
     function driveHumanRig(){
