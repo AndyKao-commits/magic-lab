@@ -16,7 +16,7 @@
   <div id="world" aria-label="3D 虛擬魔法世界"></div>
   <video id="handVideo" muted autoplay playsinline aria-hidden="true"></video>
   <div class="hud">
-    <div class="top"><div class="brand"><b>MAGIC LAB</b><small>VIRTUAL HAND · MODEL 5.7</small></div><div class="state" id="state">等待啟動</div></div>
+    <div class="top"><div class="brand"><b>MAGIC LAB</b><small>VIRTUAL HAND · MODEL 5.8</small></div><div class="state" id="state">等待啟動</div></div>
     <div class="combat"><div class="combat-row"><span>HP</span><span class="meter"><i class="hp" id="hpBar"></i></span><span id="hpText">100</span></div><div class="combat-row"><span>MP</span><span class="meter"><i class="mana" id="manaBar"></i></span><span id="manaText">100</span></div><div class="combat-foot"><span id="waveState">戰鬥待命</span><span class="combat-actions"><button id="guideToggle">魔法表</button><button id="battleToggle">開始戰鬥</button></span></div></div>
     <div class="crosshair"></div>
     <div class="spell-panel"><strong id="gestureState">手印 —</strong><span id="gestureDetail">AI 3.0 等待右手</span><br><span id="spellSequence">結印尚未開始</span><br><span class="success" id="spellResult">六種魔法待命</span></div>
@@ -104,7 +104,7 @@
     const forearmMat=new THREE.MeshStandardMaterial({color:0xc68e70,roughness:.68,bumpMap:skinGrain,bumpScale:.0018,side:THREE.DoubleSide});
     function sculptedArmGeometry(wristFit=null){
       const rings=48,sides=64,positions=[],uv=[],indices=[];
-      const profile=[[-.23,.29,.20],[0,.32,.21],[.18,.31,.20],[.36,.33,.22],[.65,.39,.26],[1,.46,.31],[1.4,.52,.35],[1.8,.56,.39],[2.3,.58,.41],[2.8,.57,.40]];
+      const profile=[[-.23,.29,.20],[0,.32,.21],[.18,.31,.20],[.36,.33,.22],[.65,.39,.26],[1,.46,.31],[1.4,.52,.35],[1.8,.56,.39],[2.3,.58,.41],[2.8,.57,.40],[3.5,.56,.40]];
       const curve=new THREE.CatmullRomCurve3(profile.map(([y,x,z])=>new THREE.Vector3(x,y,z)),false,'centripetal');
       for(let j=0;j<=rings;j++){const t=j/rings,p=curve.getPoint(t);for(let k=0;k<=sides;k++){const a=k/sides*Math.PI*2,bulge=Math.sin(Math.PI*t)*.018*Math.cos(2*a+.7*t);const blend=wristFit?Math.max(0,1-t*4)**2:0;const rx=p.x*(1-blend)+(wristFit?.rx||p.x)*blend,rz=p.z*(1-blend)+(wristFit?.rz||p.z)*blend;positions.push(Math.cos(a)*(rx+bulge)+(wristFit?.cx||0)*blend,p.y+(wristFit?.y||0),Math.sin(a)*(rz+bulge)+(wristFit?.cz||0)*blend);uv.push(k/sides,t);}}
       for(let j=0;j<rings;j++)for(let k=0;k<sides;k++){const a=j*(sides+1)+k,b=a+sides+1;indices.push(a,b,a+1,b,b+1,a+1);}
@@ -187,8 +187,8 @@
         // Avoid mixing camera/world transforms with the unskinned material coordinates.
         const attr=o.geometry.attributes.position;
         o.geometry.computeBoundingBox();
-        const bounds=o.geometry.boundingBox,centerX=bounds.min.x+(bounds.max.x-bounds.min.x)*.57,centerZ=bounds.max.z-(bounds.max.z-bounds.min.z)*.32;
-        const width=.085,projectedUV=[];
+        const bounds=o.geometry.boundingBox,centerX=bounds.min.x+(bounds.max.x-bounds.min.x)*.50,centerZ=bounds.max.z-(bounds.max.z-bounds.min.z)*.24;
+        const width=.066,projectedUV=[];
         let coverage=0;
         for(let k=0;k<attr.count;k++){
           const u=.5+(attr.getX(k)-centerX)/width,v=.5+(attr.getZ(k)-centerZ)/width;
@@ -322,7 +322,7 @@
       if(!Number.isFinite(reference)||reference<.015){virtualHand.visible=false;return;}
       const targetScale=.245/reference;
       const halfHeight=Math.tan(THREE.MathUtils.degToRad(camera.fov*.5))*1.12;
-      const anchor=new THREE.Vector3(halfHeight*camera.aspect*.68,-halfHeight*.48,-1.28);
+      const anchor=new THREE.Vector3(halfHeight*camera.aspect*.72,-halfHeight*.52,-1.12);
       for(const joint of virtualJoints)joint.position.sub(wristOrigin).multiplyScalar(targetScale).add(anchor);
       const palmSpan=.145,baseRadius=Math.max(.011,palmSpan*.083);
       knuckleCenter.set(0,0,0);for(const index of [5,9,13,17])knuckleCenter.add(virtualJoints[index].position);knuckleCenter.multiplyScalar(.25);
