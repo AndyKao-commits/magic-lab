@@ -4,7 +4,7 @@ Mobile First 的第一人稱體感魔法遊戲。
 
 ## 正式入口
 
-- `virtual-lab.html`：新架構第一階段，3D 虛擬世界與手機體感視角。
+- `virtual-lab.html`：新架構整合入口；含已驗收的 3D 體感視角，以及前置鏡頭右手骨架測試。
 - `ai-lab-v302.html`：既有 AI 3.0.2 手印辨識基準。
 - `regression-lab.html`：辨識回歸測試。
 - `MAGIC_LAB_SPEC.md`：唯一有效開發規格。
