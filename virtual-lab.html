@@ -16,7 +16,7 @@
   <div id="world" aria-label="3D 虛擬魔法世界"></div>
   <video id="handVideo" muted autoplay playsinline aria-hidden="true"></video>
   <div class="hud">
-    <div class="top"><div class="brand"><b>MAGIC LAB</b><small>VIRTUAL HAND · MODEL 4.2</small></div><div class="state" id="state">等待啟動</div></div>
+    <div class="top"><div class="brand"><b>MAGIC LAB</b><small>VIRTUAL HAND · MODEL 4.3</small></div><div class="state" id="state">等待啟動</div></div>
     <div class="combat"><div class="combat-row"><span>HP</span><span class="meter"><i class="hp" id="hpBar"></i></span><span id="hpText">100</span></div><div class="combat-row"><span>MP</span><span class="meter"><i class="mana" id="manaBar"></i></span><span id="manaText">100</span></div><div class="combat-foot"><span id="waveState">戰鬥待命</span><span class="combat-actions"><button id="guideToggle">魔法表</button><button id="battleToggle">開始戰鬥</button></span></div></div>
     <div class="crosshair"></div>
     <div class="spell-panel"><strong id="gestureState">手印 —</strong><span id="gestureDetail">AI 3.0 等待右手</span><br><span id="spellSequence">結印尚未開始</span><br><span class="success" id="spellResult">六種魔法待命</span></div>
@@ -181,15 +181,53 @@
             shader.fragmentShader=shader.fragmentShader.replace('#include <emissivemap_fragment>','#include <emissivemap_fragment>\ntotalEmissiveRadiance+=vec3(0.025,0.16,0.13)*groove;');
           };return n;};o.material=Array.isArray(o.material)?o.material.map(refine):refine(o.material);}});
         // Measure the rest mesh near its proximal end, in the same reflected palm frame used at runtime.
-        const samples=[],invBasis=basis.clone().invert();
-        gltf.scene.traverse(o=>{if(!o.isSkinnedMesh)return;const a=o.geometry.attributes.position,transform=rigHolder.matrixWorld.clone().invert().multiply(o.matrixWorld);for(let v=0;v<a.count;v++){const q=new THREE.Vector3().fromBufferAttribute(a,v).applyMatrix4(transform).sub(w).applyMatrix4(invBasis).divideScalar(span);samples.push(q);}});
-        if(samples.length){
-          const minY=Math.min(...samples.map(q=>q.y));
-          const edge=samples.filter(q=>q.y<minY+.065);
-          if(edge.length>=4){const xs=edge.map(q=>-q.x),zs=edge.map(q=>-q.z),loX=Math.min(...xs),hiX=Math.max(...xs),loZ=Math.min(...zs),hiZ=Math.max(...zs);
-            const fit={rx:Math.max(.12,(hiX-loX)*.49),rz:Math.max(.08,(hiZ-loZ)*.49),cx:(loX+hiX)/2,cz:(loZ+hiZ)/2,y:-minY+.04};
-            forearm.geometry.dispose();forearm.geometry=sculptedArmGeometry(fit);
+        // Extract actual proximal mesh boundary, rather than estimating an elliptical seam.
+        const invBasis=basis.clone().invert();
+        let seam=null;
+        gltf.scene.traverse(o=>{
+          if(!o.isSkinnedMesh)return;
+          const g=o.geometry,a=g.attributes.position,transform=rigHolder.matrixWorld.clone().invert().multiply(o.matrixWorld);
+          const points=[],canonical=[],unique=[],ids=new Map();
+          for(let v=0;v<a.count;v++){
+            const q=new THREE.Vector3().fromBufferAttribute(a,v).applyMatrix4(transform).sub(w).applyMatrix4(invBasis).divideScalar(span);
+            points.push(q);const key=[q.x,q.y,q.z].map(x=>Math.round(x*100000)).join(',');
+            if(!ids.has(key)){ids.set(key,unique.length);unique.push(q);}
+            canonical.push(ids.get(key));
           }
+          const edges=new Map(),idx=g.index,count=idx?idx.count:a.count;
+          for(let v=0;v<count;v+=3){
+            const t=[0,1,2].map(k=>canonical[idx?idx.getX(v+k):v+k]);
+            for(let k=0;k<3;k++){const a=t[k],b=t[(k+1)%3];if(a===b)continue;const key=a<b?a+','+b:b+','+a;const e=edges.get(key);if(e)e.n++;else edges.set(key,{a,b,n:1});}
+          }
+          const links=new Map();
+          for(const e of edges.values())if(e.n===1){if(!links.has(e.a))links.set(e.a,[]);if(!links.has(e.b))links.set(e.b,[]);links.get(e.a).push(e.b);links.get(e.b).push(e.a);}
+          const seen=new Set();
+          for(const id of links.keys()){
+            if(seen.has(id))continue;const loop=[];let cur=id,prev=-1;
+            while(!seen.has(cur)){seen.add(cur);loop.push(unique[cur]);const next=(links.get(cur)||[]).find(x=>x!==prev&&!seen.has(x));if(next===undefined)break;prev=cur;cur=next;}
+            if(loop.length<8||!(links.get(cur)||[]).includes(id))continue;
+            const avg=loop.reduce((s,q)=>s+q.y,0)/loop.length;
+            if(!seam||avg<seam.avg)seam={loop,avg};
+          }
+        });
+        if(seam){
+          const loop=seam.loop.map(q=>new THREE.Vector3(-q.x,-q.y,-q.z));
+          const center=loop.reduce((s,q)=>s.add(q),new THREE.Vector3()).multiplyScalar(1/loop.length);
+          loop.sort((a,b)=>Math.atan2(a.z-center.z,a.x-center.x)-Math.atan2(b.z-center.z,b.x-center.x));
+          const N=loop.length,R=40,vertices=[],uv=[],indices=[];
+          for(let j=0;j<=R;j++){
+            const t=j/R,blend=t*t*(3-2*t),y=2.8*t;
+            const rx=.31+.27*Math.sin(t*Math.PI*.5),rz=.21+.19*Math.sin(t*Math.PI*.5);
+            for(let k=0;k<=N;k++){
+              const q=loop[k%N],angle=Math.atan2(q.z-center.z,q.x-center.x);
+              vertices.push(THREE.MathUtils.lerp(q.x,rx*Math.cos(angle),blend),THREE.MathUtils.lerp(q.y,center.y,blend)+y,THREE.MathUtils.lerp(q.z,rz*Math.sin(angle),blend));
+              uv.push(k/N,t);
+            }
+          }
+          for(let j=0;j<R;j++)for(let k=0;k<N;k++){const a=j*(N+1)+k,b=a+N+1;indices.push(a,b,a+1,b,b+1,a+1);}
+          const g=new THREE.BufferGeometry();g.setAttribute('position',new THREE.Float32BufferAttribute(vertices,3));g.setAttribute('uv',new THREE.Float32BufferAttribute(uv,2));g.setIndex(indices);g.computeVertexNormals();forearm.geometry.dispose();forearm.geometry=g;
+        }else{
+          console.warn('No open proximal wrist boundary; using fitted forearm fallback.');
         }
         humanRig={w,basis,span,digits};
       }catch(e){console.warn('Human hand asset unavailable; using procedural fallback',e);rigHolder.clear();rigHolder.visible=false;}
