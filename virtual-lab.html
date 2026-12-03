@@ -25,6 +25,8 @@
   <script type="module">
     import * as THREE from 'three';
     const $=id=>document.getElementById(id),host=$('world'),state=$('state'),sensor=$('sensor'),angles=$('angles'),perf=$('perf'),gate=$('gate'),hint=$('gateHint');
+    const probe=document.createElement('canvas'),webgl=probe.getContext('webgl2')||probe.getContext('webgl');
+    if(!webgl){state.textContent='此瀏覽器未啟用 WebGL';sensor.textContent='3D 渲染不可用';hint.className='hint error';hint.textContent='此瀏覽器停用了 WebGL，無法顯示 3D 世界。請改用支援 WebGL 的 iPhone Safari 測試。';$('start').disabled=true}else{
     const scene=new THREE.Scene();scene.background=new THREE.Color(0x070912);scene.fog=new THREE.FogExp2(0x090a16,.026);
     const camera=new THREE.PerspectiveCamera(68,innerWidth/innerHeight,.05,160);camera.position.set(0,1.62,0);camera.rotation.order='YXZ';
     const renderer=new THREE.WebGLRenderer({antialias:true,powerPreference:'high-performance'});renderer.setPixelRatio(Math.min(devicePixelRatio||1,1.55));renderer.setSize(innerWidth,innerHeight);renderer.outputColorSpace=THREE.SRGBColorSpace;host.appendChild(renderer.domElement);
@@ -53,6 +55,7 @@
     $('start').onclick=async()=>{try{let granted=true;if(typeof DeviceOrientationEvent!=='undefined'&&typeof DeviceOrientationEvent.requestPermission==='function')granted=await DeviceOrientationEvent.requestPermission()==='granted';if(!granted)throw new Error('方向感測權限未允許');gate.classList.add('hidden');state.textContent='請轉動手機';sensor.textContent='等待第一筆感測資料';setTimeout(()=>{if(!sensorReady){touchMode=true;$('motion').textContent='體感視角';sensor.textContent='未收到方向資料，已切換觸控視角';state.textContent='拖動畫面查看世界'}},1200)}catch(error){hint.className='hint error';hint.textContent='無法啟用體感視角：'+error.message+'。仍可使用觸控模式。';touchMode=true;gate.classList.add('hidden');sensor.textContent='觸控視角'}};
     function animate(now){const dt=Math.min(.05,(now-last)/1000);last=now;portal.rotation.y+=dt*.12;portal.children.forEach((r,i)=>r.rotation.z+=dt*(i%2?.18:-.14));if(touchMode||!sensorReady){euler.set(touchPitch,touchYaw,0,'YXZ');targetQuaternion.setFromEuler(euler)}else targetQuaternion.copy(calibration).multiply(sensorQuaternion);camera.quaternion.slerp(targetQuaternion,1-Math.exp(-dt/0.055));renderer.render(scene,camera);frames++;if(now-fpsAt>=1000){fps=frames;frames=0;fpsAt=now;perf.textContent=`FPS ${fps} · DPR ${renderer.getPixelRatio().toFixed(1)} · ${innerWidth>innerHeight?'橫向':'直向'}`}requestAnimationFrame(animate)}requestAnimationFrame(animate);
     document.addEventListener('visibilitychange',()=>{if(!document.hidden)last=performance.now()});
+    }
   </script>
 </body>
 </html>
