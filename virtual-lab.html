@@ -16,7 +16,7 @@
   <div id="world" aria-label="3D 虛擬魔法世界"></div>
   <video id="handVideo" muted autoplay playsinline aria-hidden="true"></video>
   <div class="hud">
-    <div class="top"><div class="brand"><b>MAGIC LAB</b><small>VIRTUAL HAND · MODEL 4.9</small></div><div class="state" id="state">等待啟動</div></div>
+    <div class="top"><div class="brand"><b>MAGIC LAB</b><small>VIRTUAL HAND · MODEL 5.0</small></div><div class="state" id="state">等待啟動</div></div>
     <div class="combat"><div class="combat-row"><span>HP</span><span class="meter"><i class="hp" id="hpBar"></i></span><span id="hpText">100</span></div><div class="combat-row"><span>MP</span><span class="meter"><i class="mana" id="manaBar"></i></span><span id="manaText">100</span></div><div class="combat-foot"><span id="waveState">戰鬥待命</span><span class="combat-actions"><button id="guideToggle">魔法表</button><button id="battleToggle">開始戰鬥</button></span></div></div>
     <div class="crosshair"></div>
     <div class="spell-panel"><strong id="gestureState">手印 —</strong><span id="gestureDetail">AI 3.0 等待右手</span><br><span id="spellSequence">結印尚未開始</span><br><span class="success" id="spellResult">六種魔法待命</span></div>
@@ -104,10 +104,19 @@
     const forearmMat=new THREE.MeshStandardMaterial({color:0xc68e70,roughness:.68,bumpMap:skinGrain,bumpScale:.0018});
     function sculptedArmGeometry(wristFit=null){
       const rings=48,sides=64,positions=[],uv=[],indices=[];
-      const profile=[[-.10,.30,.19],[0,.32,.21],[.18,.31,.20],[.36,.33,.22],[.65,.39,.26],[1,.46,.31],[1.4,.52,.35],[1.8,.56,.39],[2.3,.58,.41],[2.8,.57,.40]];
+      const profile=[[-.23,.29,.20],[0,.32,.21],[.18,.31,.20],[.36,.33,.22],[.65,.39,.26],[1,.46,.31],[1.4,.52,.35],[1.8,.56,.39],[2.3,.58,.41],[2.8,.57,.40]];
       const curve=new THREE.CatmullRomCurve3(profile.map(([y,x,z])=>new THREE.Vector3(x,y,z)),false,'centripetal');
       for(let j=0;j<=rings;j++){const t=j/rings,p=curve.getPoint(t);for(let k=0;k<=sides;k++){const a=k/sides*Math.PI*2,bulge=Math.sin(Math.PI*t)*.018*Math.cos(2*a+.7*t);const blend=wristFit?Math.max(0,1-t*4)**2:0;const rx=p.x*(1-blend)+(wristFit?.rx||p.x)*blend,rz=p.z*(1-blend)+(wristFit?.rz||p.z)*blend;positions.push(Math.cos(a)*(rx+bulge)+(wristFit?.cx||0)*blend,p.y+(wristFit?.y||0),Math.sin(a)*(rz+bulge)+(wristFit?.cz||0)*blend);uv.push(k/sides,t);}}
       for(let j=0;j<rings;j++)for(let k=0;k<sides;k++){const a=j*(sides+1)+k,b=a+sides+1;indices.push(a,a+1,b,b,a+1,b+1);}
+      // Close both ends with separate cap vertices to keep the exterior normals smooth.
+      for(const row of [0,rings]){
+        const offset=row*(sides+1),base=positions.length/3;
+        let cx=0,cy=0,cz=0;
+        for(let k=0;k<sides;k++){const i=(offset+k)*3;cx+=positions[i];cy+=positions[i+1];cz+=positions[i+2];}
+        positions.push(cx/sides,cy/sides,cz/sides);uv.push(.5,.5);
+        for(let k=0;k<sides;k++){const i=(offset+k)*3;positions.push(positions[i],positions[i+1],positions[i+2]);uv.push(.5+.5*Math.cos(k/sides*2*Math.PI),.5+.5*Math.sin(k/sides*2*Math.PI));}
+        for(let k=0;k<sides;k++){const p=base+1+k,q=base+1+(k+1)%sides;if(row===0)indices.push(base,p,q);else indices.push(base,q,p);}
+      }
       const g=new THREE.BufferGeometry();g.setAttribute('position',new THREE.Float32BufferAttribute(positions,3));g.setAttribute('uv',new THREE.Float32BufferAttribute(uv,2));g.setIndex(indices);g.computeVertexNormals();return g;
     }
     const forearm=new THREE.Mesh(sculptedArmGeometry(),forearmMat);virtualHand.add(forearm);
@@ -186,8 +195,8 @@
           // Use both faces initially to verify placement; dorsal-only masking follows visual confirmation.
           coords.push(.5+(q.x-palmMid.x)*1.0,.5+(q.y-palmMid.y)*1.0);
         }
-        o.geometry.setAttribute('uv',new THREE.Float32BufferAttribute(coords,2));runeTexture.needsUpdate=true;
-        const refine=m=>{const n=m.clone();if(n.color)n.color.set(0xc68e70);n.roughness=.68;n.metalness=0;n.bumpMap=skinGrain;n.bumpScale=.0018;n.emissive.set(0xffffff);n.emissiveIntensity=2.5;n.emissiveMap=runeTexture;return n;};o.material=Array.isArray(o.material)?o.material.map(refine):refine(o.material);}});
+        o.geometry.setAttribute('uv',new THREE.Float32BufferAttribute(coords,2));runeTexture.needsUpdate=true;const colorCanvas=document.createElement('canvas');colorCanvas.width=colorCanvas.height=1024;const cc=colorCanvas.getContext('2d');cc.fillStyle='#ffffff';cc.fillRect(0,0,1024,1024);cc.globalCompositeOperation='multiply';const ink=document.createElement('canvas');ink.width=ink.height=1024;const ic=ink.getContext('2d');ic.drawImage(runeCanvas,0,0);const pixels=ic.getImageData(0,0,1024,1024);for(let k=0;k<pixels.data.length;k+=4){const v=pixels.data[k+1]/255;pixels.data[k]=255-170*v;pixels.data[k+1]=255-15*v;pixels.data[k+2]=255-35*v;}ic.putImageData(pixels,0,0);cc.drawImage(ink,0,0);const skinRuneMap=new THREE.CanvasTexture(colorCanvas);skinRuneMap.colorSpace=THREE.SRGBColorSpace;
+        const refine=m=>{const n=m.clone();if(n.color)n.color.set(0xc68e70);n.roughness=.68;n.metalness=0;n.bumpMap=skinGrain;n.bumpScale=.0018;n.emissive.set(0xffffff);n.emissiveIntensity=2.5;n.emissiveMap=runeTexture;n.map=skinRuneMap;n.needsUpdate=true;return n;};o.material=Array.isArray(o.material)?o.material.map(refine):refine(o.material);}});
         // Measure the rest mesh near its proximal end, in the same reflected palm frame used at runtime.
         // Extract actual proximal mesh boundary, rather than estimating an elliptical seam.
         const invBasis=basis.clone().invert();
@@ -247,7 +256,7 @@
           });
           if(cuts.length>=8){
             const xs=cuts.map(q=>-q.x),zs=cuts.map(q=>-q.z),loX=Math.min(...xs),hiX=Math.max(...xs),loZ=Math.min(...zs),hiZ=Math.max(...zs);
-            const fit={rx:(hiX-loX)*.49,rz:(hiZ-loZ)*.49,cx:(loX+hiX)/2,cz:(loZ+hiZ)/2,y:-cuts[0].y+.07};
+            const fit={rx:(hiX-loX)*.49,rz:(hiZ-loZ)*.49,cx:(loX+hiX)/2,cz:(loZ+hiZ)/2,y:-cuts[0].y-.025};
             if(fit.rx>.06&&fit.rx<.65&&fit.rz>.04&&fit.rz<.45&&Math.abs(fit.y)<.5){forearm.geometry.dispose();forearm.geometry=sculptedArmGeometry(fit);}
           }
         }
@@ -310,7 +319,7 @@
       if(!humanRig)updateDigitSkin(baseRadius*1.12);virtualBones.forEach((m,i)=>m.visible=i===0);virtualKnuckles.forEach(m=>m.visible=false);sleeve.position.copy(wristEnd).addScaledVector(boneDirection,palmSpan*.48);sleeve.quaternion.copy(virtualWrist.quaternion);sleeve.scale.set(palmSpan*.49,palmSpan*.98,palmSpan*.37);cuff.position.copy(wristEnd);cuff.quaternion.copy(virtualWrist.quaternion);cuff.scale.set(palmSpan*.51,palmSpan*.09,palmSpan*.39);
       cuffBands.forEach((band,i)=>{band.position.copy(wristEnd).addScaledVector(boneDirection,palmSpan*(i===0?.14:.72));band.quaternion.copy(virtualWrist.quaternion);band.scale.set(palmSpan*.51,palmSpan*.035,palmSpan*.39);});
       palmSigil.visible=!humanRig;virtualWrist.material=humanRig?forearmMat:handPalmMaterial;
-      forearm.position.copy(wristStart);forearm.quaternion.copy(virtualWrist.quaternion);forearm.scale.setScalar(palmSpan);virtualWrist.visible=false;sleeve.visible=false;cuff.visible=false;cuffBands.forEach(o=>o.visible=false);bracerDetails.visible=false;
+      forearm.position.copy(wristStart).addScaledVector(armY,-palmSpan*.08);forearm.quaternion.copy(virtualWrist.quaternion);forearm.scale.setScalar(palmSpan);virtualWrist.visible=false;sleeve.visible=false;cuff.visible=false;cuffBands.forEach(o=>o.visible=false);bracerDetails.visible=false;
       bracerDetails.position.copy(sleeve.position);bracerDetails.quaternion.copy(sleeve.quaternion);bracerDetails.scale.copy(sleeve.scale);
       driveHumanRig();
       virtualHand.visible=true;
