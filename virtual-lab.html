@@ -33,17 +33,17 @@
     @media(orientation:portrait) and (max-width:360px){.brand b{font-size:12px}.brand small{font-size:7px}.top-actions button{padding:0 6px;font-size:10px}.combat{gap:6px;padding:8px 5px}.spell-panel #spellSequence{font-size:14px}}
 
     @media(orientation:landscape) and (max-height:420px){.sigil{width:60px;height:60px;margin-bottom:6px;font-size:24px}.card h1{font-size:26px}.card p{margin:6px 0 12px}.guide-panel{padding:12px}.spell-card{padding:7px}.guide-panel p{margin:8px 0}.spell-panel{bottom:var(--sb)}.combat{width:min(230px,29vw)}.brand b{font-size:15px}.top-actions button{min-height:40px}}
-  </style>
+   .crosshair{width:78px;height:78px;border:0;box-shadow:none}.crosshair:before,.crosshair:after{display:none}.crosshair svg{position:absolute;inset:0;width:100%;height:100%;overflow:visible;opacity:0;transition:opacity .12s}.crosshair.active svg{opacity:1}.aim-track{fill:none;stroke:#bcd2e5;stroke-opacity:.23;stroke-width:2}#aimProgress{fill:none;stroke:#54baff;stroke-width:3.5;stroke-linecap:round;filter:drop-shadow(0 0 3px currentColor);color:#54baff}.aim-dot{position:absolute;left:50%;top:50%;width:5px;height:5px;border:1px solid #f7ecda;transform:translate(-50%,-50%) rotate(45deg);box-shadow:0 0 5px #000}.crosshair.active .aim-dot{background:#eee6d8}#chargeHUD{background:none!important;border:0;padding:0!important}#chargeLabel{margin-top:0;font-size:12px} @media(orientation:portrait){.spell-panel{top:calc(50% + 48px);gap:3px}} </style>
 </head>
 <body>
   <div id="world" aria-label="3D 虛擬魔法世界"></div>
   <video id="handVideo" muted autoplay playsinline aria-hidden="true"></video>
   <div class="hud">
-    <div class="top"><div class="brand"><b>MAGIC LAB</b><small>秘法試煉 · MODEL 7.1</small><div class="state" id="state">等待啟動</div></div><div class="top-actions"><button id="battleToggle" class="primary">開始戰鬥</button><button id="guideToggle">法術書</button><button id="settingsToggle" aria-label="設定" aria-expanded="false">⚙</button></div></div>
+    <div class="top"><div class="brand"><b>MAGIC LAB</b><small>秘法試煉 · MODEL 7.2</small><div class="state" id="state">等待啟動</div></div><div class="top-actions"><button id="battleToggle" class="primary">開始戰鬥</button><button id="guideToggle">法術書</button><button id="settingsToggle" aria-label="設定" aria-expanded="false">⚙</button></div></div>
     <div class="wave"><small>TRIAL</small><span id="waveState">戰鬥待命</span></div>
     <div class="combat"><div class="combat-row"><span>HP</span><span class="meter"><i class="hp" id="hpBar"></i></span><span id="hpText">100</span></div><div class="combat-row"><span>MP</span><span class="meter"><i class="mana" id="manaBar"></i></span><span id="manaText">100</span></div></div>
-    <div class="crosshair"></div>
-    <div class="spell-panel"><strong id="gestureState">手印 —</strong><span id="gestureDetail">等待右手追蹤</span><span id="spellSequence">結印尚未開始</span><span class="success" id="spellResult">六種魔法待命</span><div id="chargeHUD"><div class="charge-caption"><span>魔力蓄積</span><span>金色區間 · 完美釋放</span></div><div id="chargeTrack"><div id="chargeFill"></div><div id="chargeZone"></div></div><span id="chargeLabel">蓄力</span></div></div>
+    <div class="crosshair" id="aimCharge"><svg viewBox="0 0 80 80" aria-hidden="true"><circle class="aim-track" cx="40" cy="40" r="34"/><circle id="aimProgress" cx="40" cy="40" r="34" pathLength="100" stroke-dasharray="0 100" transform="rotate(-90 40 40)"/></svg><i class="aim-dot"></i></div>
+    <div class="spell-panel"><strong id="gestureState">手印 —</strong><span id="gestureDetail">等待右手追蹤</span><span id="spellSequence">結印尚未開始</span><span class="success" id="spellResult">六種魔法待命</span><div id="chargeHUD"><span id="chargeLabel">蓄力</span></div></div>
     <div class="hand-panel off" id="handPanel"><canvas id="handCanvas" width="220" height="264"></canvas><b id="handState">右手追蹤未啟動</b><br><span id="handPerf">前鏡頭未使用</span></div>
   </div>
   <aside class="settings-panel" id="settingsPanel"><div class="panel-head"><h2>遊戲設定</h2><button id="settingsClose" aria-label="關閉設定">×</button></div><label>操控</label><div class="settings-grid"><button id="handToggle">啟動右手追蹤</button><button id="spellToggle">連續結印</button><button id="recenter">重新校正</button><button id="motion">觸控視角</button><button id="soundToggle" aria-pressed="true">音效：開啟</button><button id="fullToggle">全螢幕</button></div><div class="diag"><b>系統狀態</b><br><span id="sensor">感測器未啟動</span><br><span id="angles">α — β — γ —</span><br><span id="perf">FPS —</span></div></aside>
@@ -57,19 +57,43 @@
     const $=id=>document.getElementById(id),host=$('world'),state=$('state'),sensor=$('sensor'),angles=$('angles'),perf=$('perf'),gate=$('gate'),hint=$('gateHint'),handVideo=$('handVideo'),handCanvas=$('handCanvas'),handCtx=handCanvas.getContext('2d'),handState=$('handState'),handPerf=$('handPerf'),gestureState=$('gestureState'),gestureDetail=$('gestureDetail'),spellSequence=$('spellSequence'),spellResult=$('spellResult'),hpBar=$('hpBar'),manaBar=$('manaBar'),hpText=$('hpText'),manaText=$('manaText'),waveState=$('waveState'),damageFlash=$('damageFlash');
     const probe=document.createElement('canvas'),webgl=probe.getContext('webgl2')||probe.getContext('webgl');
     if(!webgl){state.textContent='此瀏覽器未啟用 WebGL';sensor.textContent='3D 渲染不可用';hint.className='hint error';hint.textContent='此瀏覽器停用了 WebGL，無法顯示 3D 世界。請改用支援 WebGL 的 iPhone Safari 測試。';$('start').disabled=true}else{
-    const scene=new THREE.Scene();scene.background=new THREE.Color(0x070912);scene.fog=new THREE.FogExp2(0x090a16,.026);
+    const scene=new THREE.Scene();scene.background=new THREE.Color(0x111e2b);scene.fog=new THREE.FogExp2(0x172533,.021);
     const camera=new THREE.PerspectiveCamera(68,innerWidth/innerHeight,.05,160);camera.position.set(0,1.62,0);camera.rotation.order='YXZ';scene.add(camera);
     const renderer=new THREE.WebGLRenderer({antialias:true,powerPreference:'high-performance'});let renderDprCap=1.45;renderer.setPixelRatio(Math.min(devicePixelRatio||1,renderDprCap));renderer.setSize(innerWidth,innerHeight);renderer.outputColorSpace=THREE.SRGBColorSpace;host.appendChild(renderer.domElement);
-    scene.add(new THREE.HemisphereLight(0x8c78c8,0x10151d,1.35));const moon=new THREE.DirectionalLight(0xbcecff,1.15);moon.position.set(-8,13,6);scene.add(moon);
-    const ground=new THREE.Mesh(new THREE.CircleGeometry(72,96),new THREE.MeshStandardMaterial({color:0x101422,roughness:.92,metalness:.05}));ground.rotation.x=-Math.PI/2;scene.add(ground);
-    const grid=new THREE.GridHelper(120,80,0x4e5481,0x20243a);grid.material.transparent=true;grid.material.opacity=.28;scene.add(grid);
-    const runeMat=new THREE.MeshBasicMaterial({color:0x8267cf,transparent:true,opacity:.5,side:THREE.DoubleSide});
-    for(const radius of [3.2,5.4,8.6]){const ring=new THREE.Mesh(new THREE.RingGeometry(radius-.025,radius+.025,96),runeMat.clone());ring.rotation.x=-Math.PI/2;ring.position.y=.012;scene.add(ring)}
-    const crystalMat=new THREE.MeshStandardMaterial({color:0x5d50a1,emissive:0x30245f,emissiveIntensity:1.4,roughness:.28,metalness:.32});
-    for(let i=0;i<22;i++){const a=i/22*Math.PI*2,r=13+(i%4)*5.8,h=1.6+(i%5)*.55;const crystal=new THREE.Mesh(new THREE.OctahedronGeometry(.45+(i%3)*.12,0),crystalMat.clone());crystal.scale.y=h;crystal.position.set(Math.cos(a)*r,h*.42-0.1,Math.sin(a)*r);crystal.rotation.y=a;scene.add(crystal)}
-    const pillarMat=new THREE.MeshStandardMaterial({color:0x19192a,roughness:.8,metalness:.12});
-    for(let i=0;i<12;i++){const a=i/12*Math.PI*2,r=31;const group=new THREE.Group(),body=new THREE.Mesh(new THREE.CylinderGeometry(.48,.72,6.8,7),pillarMat),cap=new THREE.Mesh(new THREE.OctahedronGeometry(.72,0),crystalMat);body.position.y=3.4;cap.position.y=7.2;group.add(body,cap);group.position.set(Math.cos(a)*r,0,Math.sin(a)*r);scene.add(group)}
-    const portal=new THREE.Group();for(let i=0;i<3;i++){const ring=new THREE.Mesh(new THREE.TorusGeometry(3.3-i*.32,.055,8,96),new THREE.MeshBasicMaterial({color:i===1?0x86ebe2:0x9c7cff,transparent:true,opacity:.62}));ring.rotation.y=i*.18;portal.add(ring)}portal.position.set(0,4,-24);scene.add(portal);
+    scene.add(new THREE.HemisphereLight(0xb1cadc,0x38404a,1.45));const moon=new THREE.DirectionalLight(0xbcecff,1.15);moon.position.set(-8,13,6);scene.add(moon);
+    // Ancient open-air sanctuary. All scenery is outside the combat approach paths.
+    const arena=new THREE.Group();scene.add(arena);
+    let seed=703;const rand=()=>{seed=(Math.imul(seed,1664525)+1013904223)>>>0;return seed/4294967296;};
+    const stoneCanvas=document.createElement('canvas');stoneCanvas.width=stoneCanvas.height=256;const sc=stoneCanvas.getContext('2d'),im=sc.createImageData(256,256);
+    for(let y=0;y<256;y++)for(let x=0;x<256;x++){const i=(y*256+x)*4,v=103+14*Math.sin(x*.09+Math.sin(y*.04)*3)+9*Math.sin(y*.12+x*.025)+(rand()-.5)*34;im.data[i]=v;im.data[i+1]=v*.98;im.data[i+2]=v*1.04;im.data[i+3]=255;}sc.putImageData(im,0,0);
+    const stoneTex=new THREE.CanvasTexture(stoneCanvas);stoneTex.wrapS=stoneTex.wrapT=THREE.RepeatWrapping;stoneTex.colorSpace=THREE.SRGBColorSpace;
+    const stone=new THREE.MeshStandardMaterial({color:0x92979b,map:stoneTex,roughness:.94}),darkStone=new THREE.MeshStandardMaterial({color:0x525c64,map:stoneTex,roughness:.96}),edgeStone=new THREE.MeshStandardMaterial({color:0x9c9381,map:stoneTex,roughness:.85});
+    const earth=new THREE.Mesh(new THREE.CircleGeometry(70,96),new THREE.MeshStandardMaterial({color:0x202831,roughness:1}));earth.rotation.x=-Math.PI/2;earth.position.y=-.15;arena.add(earth);
+    const floorTex=stoneTex.clone();floorTex.repeat.set(16,16);floorTex.needsUpdate=true;
+    const floor=new THREE.Mesh(new THREE.CircleGeometry(18,96),new THREE.MeshStandardMaterial({color:0x737b81,map:floorTex,roughness:.95}));floor.rotation.x=-Math.PI/2;floor.position.y=-.035;arena.add(floor);
+    const lineMat=new THREE.MeshBasicMaterial({color:0x222a32,transparent:true,opacity:.65,side:THREE.DoubleSide});
+    for(let i=-9;i<=9;i++){const x=i*1.85,span=Math.sqrt(Math.max(0,18*18-x*x))*2;for(let k=0;k<2;k++){const strip=new THREE.Mesh(new THREE.PlaneGeometry(k?span:.025,k?.025:span),lineMat);strip.rotation.x=-Math.PI/2;strip.position.set(k?0:x,-.018,k?x:0);arena.add(strip);}}
+    const runeMat=new THREE.MeshBasicMaterial({color:0x65b8be,transparent:true,opacity:.48,side:THREE.DoubleSide});
+    for(const radius of [3.2,5.4,8.6,16.8]){const ring=new THREE.Mesh(new THREE.RingGeometry(radius-.035,radius+.035,96),runeMat);ring.rotation.x=-Math.PI/2;ring.position.y=.006;arena.add(ring);}
+    const gold=new THREE.MeshStandardMaterial({color:0x947a4d,metalness:.65,roughness:.49}),crystalMat=new THREE.MeshStandardMaterial({color:0x4fa8ad,emissive:0x245f68,emissiveIntensity:1.4,roughness:.29,metalness:.24});
+    const boxGeo=new THREE.BoxGeometry(1,1,1);function block(parent,mat,x,y,z,sx,sy,sz){const m=new THREE.Mesh(boxGeo,mat);m.position.set(x,y,z);m.scale.set(sx,sy,sz);parent.add(m);return m;}
+    const columnGeo=new THREE.CylinderGeometry(.58,.72,1,8);const pillarCap=new THREE.CylinderGeometry(.88,.88,.25,8);
+    for(let i=0;i<16;i++){const a=i*Math.PI/8,r=21.8,g=new THREE.Group();g.position.set(Math.cos(a)*r,0,Math.sin(a)*r);g.rotation.y=-a;arena.add(g);block(g,darkStone,0,.18,0,2.3,.36,2.3);block(g,edgeStone,0,.48,0,1.85,.24,1.85);
+      const broken=i%5===2,height=broken?3.4:6.7;for(let j=0;j<Math.ceil(height/.82);j++){const m=new THREE.Mesh(columnGeo,j%3===0?darkStone:stone);m.scale.y=.80;m.position.y=.72+j*.82;g.add(m);}
+      if(!broken){const c=new THREE.Mesh(pillarCap,edgeStone);c.position.y=height+.4;g.add(c);block(g,stone,0,height+.68,0,1.8,.32,1.8);}
+      if(i%2===0){const c=new THREE.Mesh(new THREE.OctahedronGeometry(.38),crystalMat);c.scale.y=1.7;c.position.set(1.2,2.1,0);g.add(c);block(g,gold,1.2,1.4,0,.72,.18,.72);}
+    }
+    // Broken perimeter wall, low stairs and rubble.
+    for(let i=0;i<32;i++){const a=i*Math.PI/16;if(i%8===0)continue;const x=Math.cos(a)*24,z=Math.sin(a)*24,g=new THREE.Group();g.position.set(x,0,z);g.rotation.y=-a;arena.add(g);const levels=2+i%4;for(let j=0;j<levels;j++)block(g,j%2?stone:darkStone,0,.48+j*.9,0,1.0,.86,4.3);if(i%3!==0)block(g,edgeStone,0,levels*.9+.1,0,1.25,.2,4.5);}
+    for(let i=0;i<65;i++){const a=rand()*Math.PI*2,r=19+rand()*8,m=block(arena,i%2?stone:darkStone,Math.cos(a)*r,.15,Math.sin(a)*r,.3+rand()*1.05,.25+rand()*.5,.35+rand()*.8);m.rotation.set(rand()*.4,rand()*6.28,rand()*.3);}
+    // Gateway architecture and arcane rings, visible from the main battle direction.
+    const gateArch=new THREE.Group();gateArch.position.set(0,0,-24);arena.add(gateArch);
+    for(const side of [-1,1]){block(gateArch,darkStone,side*4,.3,0,2.2,.6,2.3);for(let j=0;j<8;j++)block(gateArch,j%2?stone:edgeStone,side*3.8,.9+j*.8,0,1.4,.76,1.6);}
+    for(let j=0;j<=12;j++){const a=j*Math.PI/12,m=block(gateArch,j%2?stone:edgeStone,Math.cos(a)*3.8,6.5+Math.sin(a)*3.8,0,.95,1.35,1.6);m.rotation.z=a-Math.PI/2;}
+    const portal=new THREE.Group();for(let i=0;i<3;i++){const ring=new THREE.Mesh(new THREE.TorusGeometry(3.1-i*.32,.045,8,80),new THREE.MeshBasicMaterial({color:i===1?0x86ebe2:0x9c7cff,transparent:true,opacity:.6}));ring.rotation.y=i*.18;portal.add(ring);}portal.position.set(0,4.4,-23.6);scene.add(portal);
+    const moonDisk=new THREE.Mesh(new THREE.SphereGeometry(2.3,20,12),new THREE.MeshBasicMaterial({color:0xb7ccd9}));moonDisk.position.set(-22,26,-49);arena.add(moonDisk);
+    // Distant silhouettes add depth without collision or additional dynamic lights.
+    const mountainGeo=new THREE.ConeGeometry(1,1,5);for(let i=0;i<25;i++){const a=i*Math.PI*2/25,r=45+rand()*10,m=new THREE.Mesh(mountainGeo,darkStone);m.scale.set(6+rand()*8,9+rand()*15,6+rand()*8);m.position.set(Math.cos(a)*r,m.scale.y*.42-1,Math.sin(a)*r);m.rotation.y=rand()*6;arena.add(m);}
     const starsGeo=new THREE.BufferGeometry(),stars=[];for(let i=0;i<900;i++){const r=45+Math.random()*85,a=Math.random()*Math.PI*2,y=4+Math.random()*50;stars.push(Math.cos(a)*r,y,Math.sin(a)*r)}starsGeo.setAttribute('position',new THREE.Float32BufferAttribute(stars,3));scene.add(new THREE.Points(starsGeo,new THREE.PointsMaterial({color:0xc9c6ff,size:.11,transparent:true,opacity:.82,sizeAttenuation:true})));
     const trainingTargets=[],targetGeometry=new THREE.IcosahedronGeometry(.65,1),targetRingGeometry=new THREE.TorusGeometry(.95,.035,6,40);
     for(const [x,y,z] of [[0,1.8,-8],[6,2.1,-10],[-7,1.6,-9],[9,2.5,2],[-8,1.9,5]]){const group=new THREE.Group(),core=new THREE.Mesh(targetGeometry,new THREE.MeshStandardMaterial({color:0x3e315f,emissive:0x7656bb,emissiveIntensity:1.2,roughness:.38,metalness:.22})),ring=new THREE.Mesh(targetRingGeometry,new THREE.MeshBasicMaterial({color:0x8ee7df,transparent:true,opacity:.68}));group.add(core,ring);group.position.set(x,y,z);group.lookAt(0,y,0);group.userData={radius:1,core,ring,hitUntil:0};scene.add(group);trainingTargets.push(group)}
@@ -287,18 +311,18 @@
       const perfect=elapsed>=PERFECT_START&&elapsed<=PERFECT_END;
       const power=perfect?1.75:elapsed<PERFECT_START?1+.35*elapsed/PERFECT_START:1.35-.35*(elapsed-PERFECT_END)/(CHARGE_MS-PERFECT_END);
       spellBlockedPose=p.pose;spellBlockedUntil=now+700;cancelSpell('下一套自動待命',true);spellSequence.textContent=p.sequence;
-      const ok=castSpell(p.name,power);if(ok){spellResult.textContent=(perfect?'完美釋放 ×1.75：':elapsed<450?'快速施法：':'蓄力施法 ×'+power.toFixed(2)+'：')+p.name;showChargeNotice(perfect?'完美釋放！':elapsed<450?'快速釋放':'蓄力釋放',perfect?'#f5ce72':'#64dbd0',now);}
+      const ok=castSpell(p.name,power);if(ok){spellResult.textContent=(perfect?'完美釋放 ×1.75：':elapsed<450?'快速施法：':'蓄力施法 ×'+power.toFixed(2)+'：')+p.name;showChargeNotice(perfect?'完美釋放！':elapsed<450?'快速釋放':'蓄力釋放',perfect?'#f5ce72':'#54baff',now);}
     }
-    function showChargeNotice(label,color,now){chargeNoticeUntil=now+900;$('chargeHUD').classList.add('active');$('chargeLabel').textContent=label;$('chargeFill').style.background=color;}
+    function showChargeNotice(label,color,now){chargeNoticeUntil=now+900;$('chargeHUD').classList.add('active');$('chargeLabel').textContent=label;const aim=$('aimCharge'),arc=$('aimProgress');aim.classList.add('active');arc.style.stroke=color;arc.style.color=color;}
     function collapseCharge(now){
       if(!pendingCast)return;const p=pendingCast;spellBlockedPose=p.pose;spellBlockedUntil=now+800;cancelSpell('魔力消散，重新待命',true);releaseUntil=0;collapseUntil=now+520;chargeLevel=0;spellResult.textContent='蓄力過載 · 魔法消散';showChargeNotice('過載 · 魔力消散','#e76b69',now);magicTone(420,45,.4,.045,'triangle');
       if(virtualHand.visible){const q=palmCenter.clone().addScaledVector(palmNormal,.075);virtualHand.localToWorld(q);burst(p.name,q,.15,.48);}
     }
     function updateChargeHUD(now){
-      const hud=$('chargeHUD'),fill=$('chargeFill'),label=$('chargeLabel');
-      if(!pendingCast){if(now>=chargeNoticeUntil)hud.classList.remove('active');return;}
+      const hud=$('chargeHUD'),aim=$('aimCharge'),arc=$('aimProgress'),label=$('chargeLabel');
+      if(!pendingCast){if(now>=chargeNoticeUntil){hud.classList.remove('active');aim.classList.remove('active');arc.setAttribute('stroke-dasharray','0 100');}return;}
       const p=pendingCast,t=Math.max(0,now-p.start),f=Math.min(1,t/CHARGE_MS),perfect=t>=PERFECT_START&&t<=PERFECT_END;
-      hud.classList.add('active');fill.style.width=(f*100).toFixed(1)+'%';fill.style.background=perfect?'#f5ce72':t>PERFECT_END?'#e76b69':'#64dbd0';
+      hud.classList.add('active');aim.classList.add('active');arc.setAttribute('stroke-dasharray',(f*100).toFixed(2)+' 100');const tint=perfect?'#f5ce72':'#54baff';arc.style.stroke=tint;arc.style.color=tint;
       label.textContent=p.name+' · '+(perfect?'完美釋放！':t>PERFECT_END?'即將消散！':'蓄力 '+Math.round(f*100)+'%');
       chargeGoal=perfect?1.45:t>PERFECT_END?1.2+Math.sin(now*.04)*.25:.25+f*1.5;
       if(perfect&&!p.peakPlayed){p.peakPlayed=true;magicTone(620,920,.18,.035,'sine');}
