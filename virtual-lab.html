@@ -16,7 +16,7 @@
   <div id="world" aria-label="3D 虛擬魔法世界"></div>
   <video id="handVideo" muted autoplay playsinline aria-hidden="true"></video>
   <div class="hud">
-    <div class="top"><div class="brand"><b>MAGIC LAB</b><small>VIRTUAL HAND · MODEL 5.9</small></div><div class="state" id="state">等待啟動</div></div>
+    <div class="top"><div class="brand"><b>MAGIC LAB</b><small>VIRTUAL HAND · MODEL 6.0</small></div><div class="state" id="state">等待啟動</div></div>
     <div class="combat"><div class="combat-row"><span>HP</span><span class="meter"><i class="hp" id="hpBar"></i></span><span id="hpText">100</span></div><div class="combat-row"><span>MP</span><span class="meter"><i class="mana" id="manaBar"></i></span><span id="manaText">100</span></div><div class="combat-foot"><span id="waveState">戰鬥待命</span><span class="combat-actions"><button id="guideToggle">魔法表</button><button id="battleToggle">開始戰鬥</button></span></div></div>
     <div class="crosshair"></div>
     <div class="spell-panel"><strong id="gestureState">手印 —</strong><span id="gestureDetail">AI 3.0 等待右手</span><br><span id="spellSequence">結印尚未開始</span><br><span class="success" id="spellResult">六種魔法待命</span></div>
@@ -101,7 +101,7 @@
     const skinGrain=surfaceGrain(),leatherGrain=surfaceGrain(true);
     const sleeveMat=new THREE.MeshStandardMaterial({color:0x30201b,roughness:.88,metalness:.02,bumpMap:leatherGrain,bumpScale:.009}),trimMat=new THREE.MeshStandardMaterial({color:0x99713d,roughness:.36,metalness:.72});
     const sleeve=new THREE.Mesh(new THREE.CylinderGeometry(.82,1.18,1,20),sleeveMat),cuff=new THREE.Mesh(new THREE.CylinderGeometry(1,1,1,20),trimMat);virtualHand.add(sleeve,cuff);
-    const forearmMat=new THREE.MeshStandardMaterial({color:0xc68e70,roughness:.68,bumpMap:skinGrain,bumpScale:.0018,side:THREE.DoubleSide});
+    const forearmMat=new THREE.MeshStandardMaterial({color:0xc68e70,roughness:.73,bumpMap:skinGrain,bumpScale:.003,side:THREE.DoubleSide});
     function sculptedArmGeometry(wristFit=null){
       const rings=48,sides=64,positions=[],uv=[],indices=[];
       const profile=[[-.23,.29,.20],[0,.32,.21],[.18,.31,.20],[.36,.33,.22],[.65,.39,.26],[1,.46,.31],[1.4,.52,.35],[1.8,.56,.39],[2.3,.58,.41],[2.8,.57,.40],[3.5,.56,.40]];
@@ -194,7 +194,7 @@
           const u=.5+(attr.getX(k)-centerX)/width,v=.5+(attr.getZ(k)-centerZ)/width;
           projectedUV.push(u,v);if(Math.hypot(u-.5,v-.5)<.38)coverage++;
         }
-        o.geometry.setAttribute('uv',new THREE.Float32BufferAttribute(projectedUV,2));
+        const originalUV=o.geometry.attributes.uv.clone();o.geometry.setAttribute('uv1',originalUV);o.geometry.setAttribute('uv',new THREE.Float32BufferAttribute(projectedUV,2));
         function makeRuneMap(base,ink){
           const c=document.createElement('canvas');c.width=c.height=512;const ctx=c.getContext('2d');
           ctx.fillStyle=base;ctx.fillRect(0,0,512,512);ctx.translate(256,256);ctx.strokeStyle=ink;ctx.lineWidth=15;
@@ -203,7 +203,10 @@
           const t=new THREE.CanvasTexture(c);t.colorSpace=THREE.SRGBColorSpace;return t;
         }
         const colorMap=makeRuneMap('#c68e70','#004b3d'),glowMap=makeRuneMap('#000000','#56ffcf');
-        const refine=m=>new THREE.MeshStandardMaterial({color:0xffffff,map:colorMap,emissive:0xffffff,emissiveMap:glowMap,emissiveIntensity:1.5,roughness:.7,metalness:0,side:THREE.DoubleSide});
+        const detailCanvas=document.createElement('canvas');detailCanvas.width=detailCanvas.height=512;const dc=detailCanvas.getContext('2d'),di=dc.createImageData(512,512);let ds=1701;
+        for(let y=0;y<512;y++)for(let x=0;x<512;x++){ds=(Math.imul(ds,1664525)+1013904223)>>>0;const fine=((ds>>>24)/255-.5)*52;const folds=7*Math.sin(x*.22+Math.sin(y*.17)*1.8)*Math.sin(y*.31);const v=Math.max(0,Math.min(255,128+fine+folds));const p=(y*512+x)*4;di.data[p]=di.data[p+1]=di.data[p+2]=v;di.data[p+3]=255;}dc.putImageData(di,0,0);const detailMap=new THREE.CanvasTexture(detailCanvas);detailMap.channel=1;detailMap.wrapS=detailMap.wrapT=THREE.RepeatWrapping;detailMap.repeat.set(3,3);
+        const skinCanvas=document.createElement('canvas');skinCanvas.width=skinCanvas.height=512;const sc=skinCanvas.getContext('2d'),si=sc.createImageData(512,512);for(let y=0;y<512;y++)for(let x=0;x<512;x++){const p=(y*512+x)*4,f=(di.data[p]-128)*.22;const m=2.8*Math.sin(x*.039+Math.sin(y*.028))*Math.sin(y*.051);si.data[p]=198+f+m;si.data[p+1]=142+f+m*.6;si.data[p+2]=112+f+m*.4;si.data[p+3]=255;}sc.putImageData(si,0,0);const skinColor=new THREE.CanvasTexture(skinCanvas);skinColor.channel=1;skinColor.colorSpace=THREE.SRGBColorSpace;
+        const refine=m=>new THREE.MeshStandardMaterial({color:0xffffff,map:colorMap,emissive:0xffffff,emissiveMap:glowMap,emissiveIntensity:1.15,roughness:.73,metalness:0,bumpMap:detailMap,bumpScale:.0028,side:THREE.DoubleSide});
         // Separate anatomical surfaces in bind space; no rune on the palmar material.
         const geo=o.geometry,normal=geo.attributes.normal,index=geo.index,plain=[],dorsal=[];
         const count=index?index.count:attr.count;
@@ -211,12 +214,12 @@
           const ids=[0,1,2].map(j=>index?index.getX(k+j):k+j);
           const ny=ids.reduce((sum,j)=>sum+normal.getY(j),0)/3;
           const x=ids.reduce((sum,j)=>sum+attr.getX(j),0)/3,z=ids.reduce((sum,j)=>sum+attr.getZ(j),0)/3;
-          const isDorsal=ny<-.12&&Math.hypot(x-centerX,z-centerZ)<.045;
+          const isDorsal=ny>.12&&Math.hypot(x-centerX,z-centerZ)<.045;
           (isDorsal?dorsal:plain).push(...ids);
         }
         geo.setIndex(plain.concat(dorsal));geo.clearGroups();
         geo.addGroup(0,plain.length,0);geo.addGroup(plain.length,dorsal.length,1);
-        o.material=[new THREE.MeshStandardMaterial({color:0xc68e70,roughness:.7,metalness:0,side:THREE.DoubleSide}),refine(null)];
+        o.material=[new THREE.MeshStandardMaterial({color:0xffffff,map:skinColor,roughness:.73,metalness:0,bumpMap:detailMap,bumpScale:.0028,side:THREE.DoubleSide}),refine(null)];
         rigStatus='GLB · 手背符文 '+(dorsal.length/3)+' 面';}});
         runeReady=true;
         }catch(e){rigStatus='GLB · 符文錯誤：'+String(e.message||e);console.warn(rigStatus,e);}
