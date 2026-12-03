@@ -16,7 +16,7 @@
   <div id="world" aria-label="3D 虛擬魔法世界"></div>
   <video id="handVideo" muted autoplay playsinline aria-hidden="true"></video>
   <div class="hud">
-    <div class="top"><div class="brand"><b>MAGIC LAB</b><small>VIRTUAL HAND · MODEL 3.4</small></div><div class="state" id="state">等待啟動</div></div>
+    <div class="top"><div class="brand"><b>MAGIC LAB</b><small>VIRTUAL HAND · MODEL 3.5</small></div><div class="state" id="state">等待啟動</div></div>
     <div class="combat"><div class="combat-row"><span>HP</span><span class="meter"><i class="hp" id="hpBar"></i></span><span id="hpText">100</span></div><div class="combat-row"><span>MP</span><span class="meter"><i class="mana" id="manaBar"></i></span><span id="manaText">100</span></div><div class="combat-foot"><span id="waveState">戰鬥待命</span><span class="combat-actions"><button id="guideToggle">魔法表</button><button id="battleToggle">開始戰鬥</button></span></div></div>
     <div class="crosshair"></div>
     <div class="spell-panel"><strong id="gestureState">手印 —</strong><span id="gestureDetail">AI 3.0 等待右手</span><br><span id="spellSequence">結印尚未開始</span><br><span class="success" id="spellResult">六種魔法待命</span></div>
@@ -85,7 +85,7 @@
     const virtualKnuckles=knuckleIndices.map((index,i)=>{const joint=new THREE.Mesh(knuckleGeometry,handSkin);joint.userData={index,tip:[4,8,12,16,20].includes(index)};joint.renderOrder=22;virtualHand.add(joint);return joint});
     const palmGeometry=new THREE.BufferGeometry(),palmPositions=new Float32Array(30);palmGeometry.setAttribute('position',new THREE.BufferAttribute(palmPositions,3));palmGeometry.setIndex([0,1,2,0,2,3,0,3,4,5,7,6,5,8,7,5,9,8,0,5,6,0,6,1,1,6,7,1,7,2,2,7,8,2,8,3,3,8,9,3,9,4,4,9,5,4,5,0]);const virtualPalm=new THREE.Mesh(palmGeometry,handPalmMaterial);virtualPalm.renderOrder=20;virtualHand.add(virtualPalm);
     const dorsalShell=new THREE.Mesh(new THREE.SphereGeometry(1,14,9),handSkin);dorsalShell.renderOrder=21;virtualHand.add(dorsalShell);
-    const wristGeometry=new THREE.CylinderGeometry(1.05,.88,1,12,1),virtualWrist=new THREE.Mesh(wristGeometry,handPalmMaterial);virtualWrist.renderOrder=19;virtualHand.add(virtualWrist);
+    const wristGeometry=new THREE.CylinderGeometry(1.05,.88,1,32,4),virtualWrist=new THREE.Mesh(wristGeometry,handPalmMaterial);virtualWrist.renderOrder=19;virtualHand.add(virtualWrist);
     const palmSigil=new THREE.Group(),sigilOuter=new THREE.Mesh(new THREE.RingGeometry(.72,1,32),handAccent),sigilInner=new THREE.Mesh(new THREE.RingGeometry(.18,.25,24),handAccent);palmSigil.add(sigilOuter,sigilInner);palmSigil.renderOrder=24;virtualHand.add(palmSigil);
     const nailPairs=[[3,4],[7,8],[11,12],[15,16],[19,20]],nailGeometry=new THREE.SphereGeometry(1,10,6),virtualNails=nailPairs.map(()=>{const nail=new THREE.Mesh(nailGeometry,handNailMaterial);nail.renderOrder=25;virtualHand.add(nail);return nail});
     const boneDirection=new THREE.Vector3(),boneMidpoint=new THREE.Vector3(),upAxis=new THREE.Vector3(0,1,0),frontAxis=new THREE.Vector3(0,0,1),palmNormal=new THREE.Vector3(),dorsalNormal=new THREE.Vector3(),palmCenter=new THREE.Vector3(),knuckleCenter=new THREE.Vector3(),wristEnd=new THREE.Vector3(),handRight=new THREE.Vector3(),handUp=new THREE.Vector3(),nailX=new THREE.Vector3(),nailY=new THREE.Vector3(),nailZ=new THREE.Vector3(),handMatrix=new THREE.Matrix4();
@@ -159,10 +159,12 @@
         const basis=rigBasis(w,i,m,p),span=i.distanceTo(p);
         if(span<.0001)throw Error('Invalid hand scale');
         for(const d of digits) d.rest=d.bones.map(b=>b.quaternion.clone());
-        gltf.scene.traverse(o=>{if(o.isSkinnedMesh){o.frustumCulled=false;const refine=m=>{const n=m.clone();if(n.color)n.color.set(0xc68e70);n.roughness=.68;n.metalness=0;n.bumpMap=skinGrain;n.bumpScale=.0018;
+        gltf.scene.traverse(o=>{if(o.isSkinnedMesh){o.frustumCulled=false;const localToRig=rigHolder.matrixWorld.clone().invert().multiply(o.matrixWorld);const runeTransform=basis.clone().invert().multiply(new THREE.Matrix4().makeTranslation(-w.x,-w.y,-w.z)).multiply(localToRig);const refine=m=>{const n=m.clone();if(n.color)n.color.set(0xc68e70);n.roughness=.68;n.metalness=0;n.bumpMap=skinGrain;n.bumpScale=.0018;
           n.onBeforeCompile=shader=>{
-            shader.vertexShader=shader.vertexShader.replace('#include <common>','#include <common>\nvarying vec3 vSkinLocal;').replace('#include <begin_vertex>','#include <begin_vertex>\nvSkinLocal=position;');
-            shader.fragmentShader=shader.fragmentShader.replace('#include <common>','#include <common>\nvarying vec3 vSkinLocal;').replace('#include <color_fragment>','#include <color_fragment>\nfloat skinTone=sin(vSkinLocal.x*37.0+sin(vSkinLocal.y*29.0))*sin(vSkinLocal.z*31.0); diffuseColor.rgb *= vec3(1.0+skinTone*0.025,1.0+skinTone*0.045,1.0+skinTone*0.05);');
+            shader.uniforms.runeTransform={value:runeTransform};shader.uniforms.runeSpan={value:span};
+            shader.vertexShader=shader.vertexShader.replace('#include <common>','#include <common>\nuniform mat4 runeTransform; varying vec3 vSkinLocal; varying vec3 vRunePoint; varying vec3 vRuneNormal;').replace('#include <begin_vertex>','#include <begin_vertex>\nvSkinLocal=position; vRunePoint=(runeTransform*vec4(position,1.0)).xyz; vRuneNormal=normalize(mat3(runeTransform)*normal);');
+            shader.fragmentShader=shader.fragmentShader.replace('#include <common>','#include <common>\nuniform float runeSpan; varying vec3 vSkinLocal; varying vec3 vRunePoint; varying vec3 vRuneNormal;').replace('#include <color_fragment>','#include <color_fragment>\nfloat skinTone=sin(vSkinLocal.x*37.0+sin(vSkinLocal.y*29.0))*sin(vSkinLocal.z*31.0); diffuseColor.rgb *= vec3(1.0+skinTone*0.025,1.0+skinTone*0.045,1.0+skinTone*0.05);\nvec2 rp=(vRunePoint.xy/runeSpan-vec2(0.0,0.38))*3.6; float rr=length(rp); float aa=atan(rp.y,rp.x); float ring=min(abs(rr-0.68),abs(rr-0.48)); float star=abs(rr-(0.34+0.14*cos(6.0*aa))); float groove=(1.0-smoothstep(0.012,0.038,min(ring,star)))*smoothstep(0.15,0.65,vRuneNormal.z); diffuseColor.rgb=mix(diffuseColor.rgb,vec3(0.055,0.16,0.14),groove*0.88);');
+            shader.fragmentShader=shader.fragmentShader.replace('#include <emissivemap_fragment>','#include <emissivemap_fragment>\ntotalEmissiveRadiance+=vec3(0.025,0.16,0.13)*groove;');
           };return n;};o.material=Array.isArray(o.material)?o.material.map(refine):refine(o.material);}});
         humanRig={w,basis,span,digits};
       }catch(e){console.warn('Human hand asset unavailable; using procedural fallback',e);rigHolder.clear();rigHolder.visible=false;}
@@ -196,7 +198,7 @@
           b.updateWorldMatrix(false,true);
         }
       }
-      rigHolder.visible=true;
+      rigHolder.visible=true;palmSigil.visible=false;
       virtualBones.forEach(o=>o.visible=false);virtualKnuckles.forEach(o=>o.visible=false);
       virtualPalm.visible=false;dorsalShell.visible=false;virtualNails.forEach(o=>o.visible=false);
       digitMeshes.forEach(o=>o.visible=false);
@@ -216,10 +218,11 @@
       palmGeometry.attributes.position.needsUpdate=true;palmGeometry.computeVertexNormals();
       handMatrix.makeBasis(handRight,handUp,dorsalNormal);dorsalShell.position.copy(palmCenter).addScaledVector(dorsalNormal,palmDepth*.18);dorsalShell.quaternion.setFromRotationMatrix(handMatrix);dorsalShell.scale.set(palmSpan*.55,virtualJoints[0].position.distanceTo(knuckleCenter)*.62,palmDepth*1.08);
       for(let i=0;i<nailPairs.length;i++){const [a,b]=nailPairs[i],start=virtualJoints[a].position,end=virtualJoints[b].position,nail=virtualNails[i],length=start.distanceTo(end);nailY.subVectors(end,start).normalize();nailX.copy(handRight).addScaledVector(nailY,-handRight.dot(nailY)).normalize();if(nailX.lengthSq()<.5)nailX.crossVectors(nailY,dorsalNormal).normalize();if(nailX.lengthSq()<.5){nail.visible=false;continue}nail.visible=true;nailZ.crossVectors(nailX,nailY).normalize();handMatrix.makeBasis(nailX,nailY,nailZ);nail.position.copy(start).lerp(end,.72).addScaledVector(nailZ,baseRadius*.76);nail.quaternion.setFromRotationMatrix(handMatrix);nail.scale.set(baseRadius*(i===0?.72:.58),length*.22,baseRadius*.13)}
-      const wristStart=virtualJoints[0].position;boneDirection.subVectors(wristStart,palmCenter).normalize();wristEnd.copy(wristStart).addScaledVector(boneDirection,palmSpan*.42);boneMidpoint.addVectors(wristStart,wristEnd).multiplyScalar(.5);virtualWrist.position.copy(boneMidpoint);virtualWrist.scale.set(palmSpan*.48,wristStart.distanceTo(wristEnd),palmSpan*.34);virtualWrist.quaternion.setFromUnitVectors(upAxis,boneDirection);
+      const wristStart=virtualJoints[0].position;boneDirection.subVectors(wristStart,palmCenter).normalize();wristEnd.copy(wristStart).addScaledVector(boneDirection,palmSpan*.42);boneMidpoint.addVectors(wristStart,wristEnd).multiplyScalar(.5);virtualWrist.position.copy(boneMidpoint).addScaledVector(boneDirection,-palmSpan*.09);virtualWrist.scale.set(palmSpan*.43,wristStart.distanceTo(wristEnd)+palmSpan*.32,palmSpan*.31);virtualWrist.quaternion.setFromUnitVectors(upAxis,boneDirection);
       palmSigil.position.copy(palmCenter).addScaledVector(dorsalNormal,palmDepth*1.12);palmSigil.quaternion.setFromUnitVectors(frontAxis,dorsalNormal);palmSigil.scale.setScalar(palmSpan*.27);
       updateDigitSkin(baseRadius*1.12);virtualBones.forEach((m,i)=>m.visible=i===0);virtualKnuckles.forEach(m=>m.visible=false);sleeve.position.copy(wristEnd).addScaledVector(boneDirection,palmSpan*.48);sleeve.quaternion.copy(virtualWrist.quaternion);sleeve.scale.set(palmSpan*.49,palmSpan*.98,palmSpan*.37);cuff.position.copy(wristEnd);cuff.quaternion.copy(virtualWrist.quaternion);cuff.scale.set(palmSpan*.51,palmSpan*.09,palmSpan*.39);
       cuffBands.forEach((band,i)=>{band.position.copy(wristEnd).addScaledVector(boneDirection,palmSpan*(i===0?.14:.72));band.quaternion.copy(virtualWrist.quaternion);band.scale.set(palmSpan*.51,palmSpan*.035,palmSpan*.39);});
+      palmSigil.visible=!humanRig;virtualWrist.material=humanRig?forearmMat:handPalmMaterial;
       forearm.position.copy(wristEnd).addScaledVector(boneDirection,palmSpan*1.12);forearm.quaternion.copy(virtualWrist.quaternion);forearm.scale.set(palmSpan*.43,palmSpan*1.45,palmSpan*.32);
       bracerDetails.position.copy(sleeve.position);bracerDetails.quaternion.copy(sleeve.quaternion);bracerDetails.scale.copy(sleeve.scale);
       driveHumanRig();
