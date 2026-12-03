@@ -16,7 +16,7 @@
   <div id="world" aria-label="3D 虛擬魔法世界"></div>
   <video id="handVideo" muted autoplay playsinline aria-hidden="true"></video>
   <div class="hud">
-    <div class="top"><div class="brand"><b>MAGIC LAB</b><small>VIRTUAL HAND · MODEL 1</small></div><div class="state" id="state">等待啟動</div></div>
+    <div class="top"><div class="brand"><b>MAGIC LAB</b><small>VIRTUAL HAND · MODEL 1.1</small></div><div class="state" id="state">等待啟動</div></div>
     <div class="combat"><div class="combat-row"><span>HP</span><span class="meter"><i class="hp" id="hpBar"></i></span><span id="hpText">100</span></div><div class="combat-row"><span>MP</span><span class="meter"><i class="mana" id="manaBar"></i></span><span id="manaText">100</span></div><div class="combat-foot"><span id="waveState">戰鬥待命</span><span class="combat-actions"><button id="guideToggle">魔法表</button><button id="battleToggle">開始戰鬥</button></span></div></div>
     <div class="crosshair"></div>
     <div class="spell-panel"><strong id="gestureState">手印 —</strong><span id="gestureDetail">AI 3.0 等待右手</span><br><span id="spellSequence">結印尚未開始</span><br><span class="success" id="spellResult">六種魔法待命</span></div>
@@ -106,7 +106,7 @@
     function updateGesture(points,now){const result=classifyGesture(points),rawPose=result.pose;if(rawPose!==gestureCandidate){gestureCandidate=rawPose;gestureCandidateAt=now;if(!rawPose)gestureEmptyAt=now}if(rawPose&&now-gestureCandidateAt>=170){if(stableGesture!==rawPose){stableGesture=rawPose;stableGestureAt=now}gestureState.textContent='手印 '+stableGesture;gestureDetail.textContent=result.detail;acceptSpellGesture(stableGesture,now)}else if(!rawPose){if(now-gestureEmptyAt>=110)stableGesture='';gestureState.textContent=result.detail==='V 字無效'?'V 字 ×':'手印 —';gestureDetail.textContent=result.detail;acceptSpellGesture('',now)}else{gestureState.textContent='判定中…';gestureDetail.textContent=result.detail}}
     function tickSpell(now){if(spellArmed&&now>spellDeadline){spellBlockedPose=stableGesture;spellBlockedUntil=now+450;cancelSpell('結印逾時，自動重新待命',true);spellResult.textContent='結印逾時'}if(autoCasting&&!spellArmed&&now>=spellResumeAt&&now-handLastSeen<260)armSpell(now)}
     function drawHand(){/* 2D 骨架診斷已於正式介面停用 */}
-    function mapVirtualPoint(point,target){return target.set((point.x-.5)*1.04,(.5-point.y)*1.18-.05,-1.12+point.z*.46)}
+    function mapVirtualPoint(point,target){return target.set((point.x-.5)*1.04,(.5-point.y)*1.18-.05,-1.12-point.z*.46)}
     function updateVirtualHand(points){
       for(let i=0;i<21;i++)mapVirtualPoint(points[i],virtualJoints[i].position);
       const palmSpan=virtualJoints[5].position.distanceTo(virtualJoints[17].position),baseRadius=Math.max(.012,palmSpan*.095);
