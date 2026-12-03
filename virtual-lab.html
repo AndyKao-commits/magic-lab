@@ -41,7 +41,7 @@
   <div id="world" aria-label="3D 虛擬魔法世界"></div>
   <video id="handVideo" muted autoplay playsinline aria-hidden="true"></video>
   <div class="hud"><div id="waveBanner" aria-live="polite"></div>
-    <div class="top"><div class="brand"><b>MAGIC LAB</b><small>秘法試煉 · MODEL 8.5.1 PREVIEW</small><div class="state" id="state">等待啟動</div></div><div class="top-actions"><button id="battleToggle" class="primary">開始戰鬥</button><button id="guideToggle">法術書</button><a id="exploreEntry" href="./explore.html">探索</a><button id="settingsToggle" aria-label="設定" aria-expanded="false">⚙</button></div></div>
+    <div class="top"><div class="brand"><b>MAGIC LAB</b><small>秘法試煉 · MODEL 8.5.2 PREVIEW</small><div class="state" id="state">等待啟動</div></div><div class="top-actions"><button id="battleToggle" class="primary">開始戰鬥</button><button id="guideToggle">法術書</button><a id="exploreEntry" href="./explore.html">探索</a><button id="settingsToggle" aria-label="設定" aria-expanded="false">⚙</button></div></div>
     <div class="wave"><small>TRIAL</small><span id="waveState">戰鬥待命</span></div>
     <div class="combat"><div class="combat-row"><span>HP</span><span class="meter"><i class="hp" id="hpBar"></i></span><span id="hpText">100</span></div><div class="combat-row"><span>MP</span><span class="meter"><i class="mana" id="manaBar"></i></span><span id="manaText">100</span></div></div>
     <button id="chestOpen" hidden>開啟寶箱</button><div id="exploreHint" hidden></div><div class="crosshair" id="aimCharge"><svg viewBox="0 0 80 80" aria-hidden="true"><circle class="aim-track" cx="40" cy="40" r="34"/><circle id="aimProgress" cx="40" cy="40" r="34" pathLength="100" stroke-dasharray="0 100" transform="rotate(-90 40 40)"/></svg><i class="aim-dot"></i></div>
@@ -208,7 +208,7 @@
       exploration={group,guard,e,lid,glimmer,opened:false};camera.position.set(LEVEL.spawn.x,1.62,LEVEL.spawn.z);recenter();portal.visible=false;veil.visible=false;trainingTargets.forEach(t=>t.visible=false);battleActive=true;
       document.body.classList.add('explore-mode');joystick.setAttribute('aria-label','前後左右移動');$('battleToggle').textContent='三波試煉';$('waveState').textContent='熄燈的祭壇';$('exploreHint').hidden=false;$('exploreHint').textContent='沿主路探索，留意側路微光';
     }
-    function updateExploration(dt,now){const x=exploration;if(!x)return;updateManaShards(dt,now);const e=x.e,g=x.guard;
+    function updateExploration(dt,now){const x=exploration;if(!x)return;updateManaShards(dt,now);updateEnemyBolts(dt,now);const e=x.e,g=x.guard;
       $('chestOpen').hidden=x.opened||!canOpen(camera.position);
       if(x.opened){x.lid.rotation.x=THREE.MathUtils.lerp(x.lid.rotation.x,-1.15,Math.min(1,dt*8));x.glimmer.visible=false;}
       else x.glimmer.scale.setScalar(.8+.2*Math.sin(now*.006));
@@ -216,11 +216,11 @@
       const prev=g.state,px=g.x,pz=g.z,hit=stepGuard(g,camera.position,dt,now,now-e.hitAt<260);
       e.sprite.position.x=g.x;e.sprite.position.z=g.z;e.moving=Math.hypot(g.x-px,g.z-pz)>.001;
       if(g.state==='alert'&&prev!=='alert'){$('exploreHint').textContent='守衛發現你了！';magicTone(190,290,.2,.03);}
-      if(g.state==='windup'&&prev!=='windup'){beginEnemyWindup(e,now);e.windup=g.until;}
-      if(g.state!=='windup'&&e.warning){clearEnemyWarning(e);e.windup=0;}
+      if((g.state==='windup'||g.state==='counter')&&prev!==g.state){beginEnemyWindup(e,now);e.windup=g.until;if(g.state==='counter')$('exploreHint').textContent='守衛準備遠距反擊！';}
+      if(g.state!=='windup'&&g.state!=='counter'&&e.warning){clearEnemyWarning(e);e.windup=0;}
       if(g.state==='return'&&prev!=='return')$('exploreHint').textContent='守衛返回祭壇';
       if(g.state==='idle'&&prev==='return')$('exploreHint').textContent=x.opened?'寶箱已開啟':'守衛已回到原位';
-      if(hit){e.attackAt=now;enemyHit(enemyTypes.brute.damage,now);}
+      if(hit){e.attackAt=now;if(hit==='ranged'){spawnEnemyBolt(e);enemyBolts[enemyBolts.length-1].velocity.multiplyScalar(2);$('exploreHint').textContent='守衛發動遠距反擊！';}else enemyHit(enemyTypes.brute.damage,now);}
       if(!battleActive)return;animateEnemy(e,dt,now);if(g.state==='alert'){e.sprite.material.color.setHex(0xffc36a);e.sprite.material.rotation=Math.sin(now*.03)*.09;}
     }
     const magicEffects=[],magicStart=new THREE.Vector3(),magicDirection=new THREE.Vector3(),magicTemp=new THREE.Vector3(),magicUp=new THREE.Vector3(0,1,0);
