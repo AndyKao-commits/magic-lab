@@ -16,7 +16,7 @@
   <div id="world" aria-label="3D 虛擬魔法世界"></div>
   <video id="handVideo" muted autoplay playsinline aria-hidden="true"></video>
   <div class="hud">
-    <div class="top"><div class="brand"><b>MAGIC LAB</b><small>VIRTUAL HAND · MODEL 3.1</small></div><div class="state" id="state">等待啟動</div></div>
+    <div class="top"><div class="brand"><b>MAGIC LAB</b><small>VIRTUAL HAND · MODEL 3.2</small></div><div class="state" id="state">等待啟動</div></div>
     <div class="combat"><div class="combat-row"><span>HP</span><span class="meter"><i class="hp" id="hpBar"></i></span><span id="hpText">100</span></div><div class="combat-row"><span>MP</span><span class="meter"><i class="mana" id="manaBar"></i></span><span id="manaText">100</span></div><div class="combat-foot"><span id="waveState">戰鬥待命</span><span class="combat-actions"><button id="guideToggle">魔法表</button><button id="battleToggle">開始戰鬥</button></span></div></div>
     <div class="crosshair"></div>
     <div class="spell-panel"><strong id="gestureState">手印 —</strong><span id="gestureDetail">AI 3.0 等待右手</span><br><span id="spellSequence">結印尚未開始</span><br><span class="success" id="spellResult">六種魔法待命</span></div>
@@ -93,8 +93,15 @@
     const digitChains=[[1,2,3,4],[5,6,7,8],[9,10,11,12],[13,14,15,16],[17,18,19,20]],digitRadii=[[1.15,1.03,.86,.68],[1.04,.91,.76,.59],[1.09,.95,.79,.61],[.99,.86,.72,.55],[.83,.73,.61,.48]];
     const skinRings=19,skinSides=12;
     const digitMeshes=digitChains.map(()=>{const g=new THREE.BufferGeometry(),p=new Float32Array(skinRings*skinSides*3),idx=[];for(let j=0;j<skinRings-1;j++)for(let k=0;k<skinSides;k++){const a=j*skinSides+k,b=j*skinSides+(k+1)%skinSides,c=b+skinSides,d=a+skinSides;idx.push(a,b,d,b,c,d)}g.setAttribute('position',new THREE.BufferAttribute(p,3));g.setIndex(idx);const m=new THREE.Mesh(g,handSkin);m.frustumCulled=false;virtualHand.add(m);return m});
-    const sleeveMat=new THREE.MeshStandardMaterial({color:0x242036,roughness:.85,metalness:.12}),trimMat=new THREE.MeshStandardMaterial({color:0xb49a65,roughness:.4,metalness:.65});
+    function surfaceGrain(leather=false){
+      const c=document.createElement('canvas');c.width=c.height=256;const ctx=c.getContext('2d'),im=ctx.createImageData(256,256);let seed=719;
+      for(let i=0;i<im.data.length;i+=4){seed=(Math.imul(seed,1664525)+1013904223)>>>0;const n=(seed>>>24)/255;const v=Math.round(128+(n-.5)*(leather?100:45));im.data[i]=im.data[i+1]=im.data[i+2]=v;im.data[i+3]=255;}
+      ctx.putImageData(im,0,0);const t=new THREE.CanvasTexture(c);t.wrapS=t.wrapT=THREE.RepeatWrapping;t.repeat.set(leather?4:2,leather?3:2);return t;
+    }
+    const skinGrain=surfaceGrain(),leatherGrain=surfaceGrain(true);
+    const sleeveMat=new THREE.MeshStandardMaterial({color:0x30201b,roughness:.88,metalness:.02,bumpMap:leatherGrain,bumpScale:.009}),trimMat=new THREE.MeshStandardMaterial({color:0x99713d,roughness:.36,metalness:.72});
     const sleeve=new THREE.Mesh(new THREE.CylinderGeometry(.82,1.18,1,20),sleeveMat),cuff=new THREE.Mesh(new THREE.CylinderGeometry(1,1,1,20),trimMat);virtualHand.add(sleeve,cuff);
+    const cuffBands=[-.35,.35].map(()=>{const m=new THREE.Mesh(new THREE.CylinderGeometry(1,1,1,32),trimMat);virtualHand.add(m);return m;});
     function updateDigitSkin(radius){for(let f=0;f<5;f++){const chain=digitChains[f],pts=chain.map(i=>virtualJoints[i].position.clone()),curve=new THREE.CatmullRomCurve3(pts,false,'centripetal'),mesh=digitMeshes[f],attr=mesh.geometry.attributes.position;let previous=null;for(let j=0;j<skinRings;j++){const t=j/(skinRings-1),center=curve.getPoint(t),axis=curve.getTangent(t).normalize(),side=(previous||handRight).clone().addScaledVector(axis,-(previous||handRight).dot(axis));if(side.lengthSq()<1e-6)side.copy(dorsalNormal).cross(axis);if(side.lengthSq()<1e-6)side.set(1,0,0).cross(axis);side.normalize();previous=side.clone();const normal=new THREE.Vector3().crossVectors(axis,side).normalize(),u=t*3,i=Math.min(2,Math.floor(u)),rr=radius*THREE.MathUtils.lerp(digitRadii[f][i],digitRadii[f][i+1],u-i)*(j===skinRings-1?.06:j===skinRings-2?.72:1);for(let k=0;k<skinSides;k++){const angle=k/skinSides*Math.PI*2,p=center.clone().addScaledVector(side,Math.cos(angle)*rr).addScaledVector(normal,Math.sin(angle)*rr*.83);attr.setXYZ(j*skinSides+k,p.x,p.y,p.z)}}attr.needsUpdate=true;mesh.geometry.computeVertexNormals()}}
         const sensorQuaternion=new THREE.Quaternion(),calibration=new THREE.Quaternion(),touchQuaternion=new THREE.Quaternion(),targetQuaternion=new THREE.Quaternion();const zee=new THREE.Vector3(0,0,1),euler=new THREE.Euler(),q0=new THREE.Quaternion(),q1=new THREE.Quaternion(-Math.sqrt(.5),0,0,Math.sqrt(.5));
     let raw={alpha:0,beta:0,gamma:0},sensorReady=false,calibrated=false,touchMode=false,drag=null,touchYaw=0,touchPitch=0,last=performance.now(),frames=0,fpsAt=last,fps=0,noteTimer;
@@ -140,7 +147,7 @@
         const basis=rigBasis(w,i,m,p),span=i.distanceTo(p);
         if(span<.0001)throw Error('Invalid hand scale');
         for(const d of digits) d.rest=d.bones.map(b=>b.quaternion.clone());
-        gltf.scene.traverse(o=>{if(o.isSkinnedMesh)o.frustumCulled=false});
+        gltf.scene.traverse(o=>{if(o.isSkinnedMesh){o.frustumCulled=false;const refine=m=>{const n=m.clone();if(n.color)n.color.set(0xc68e70);n.roughness=.68;n.metalness=0;n.bumpMap=skinGrain;n.bumpScale=.0018;return n;};o.material=Array.isArray(o.material)?o.material.map(refine):refine(o.material);}});
         humanRig={w,basis,span,digits};
       }catch(e){console.warn('Human hand asset unavailable; using procedural fallback',e);rigHolder.clear();rigHolder.visible=false;}
     }
@@ -176,7 +183,7 @@
       rigHolder.visible=true;
       virtualBones.forEach(o=>o.visible=false);virtualKnuckles.forEach(o=>o.visible=false);
       virtualPalm.visible=false;dorsalShell.visible=false;virtualNails.forEach(o=>o.visible=false);
-      for(const o of virtualHand.children){if(o.isMesh&&o.geometry?.attributes?.position?.count===228)o.visible=false;}
+      digitMeshes.forEach(o=>o.visible=false);
     }
     loadHumanRig();
     function updateVirtualHand(points){
@@ -196,6 +203,7 @@
       const wristStart=virtualJoints[0].position;boneDirection.subVectors(wristStart,palmCenter).normalize();wristEnd.copy(wristStart).addScaledVector(boneDirection,palmSpan*.42);boneMidpoint.addVectors(wristStart,wristEnd).multiplyScalar(.5);virtualWrist.position.copy(boneMidpoint);virtualWrist.scale.set(palmSpan*.48,wristStart.distanceTo(wristEnd),palmSpan*.34);virtualWrist.quaternion.setFromUnitVectors(upAxis,boneDirection);
       palmSigil.position.copy(palmCenter).addScaledVector(dorsalNormal,palmDepth*1.12);palmSigil.quaternion.setFromUnitVectors(frontAxis,dorsalNormal);palmSigil.scale.setScalar(palmSpan*.27);
       updateDigitSkin(baseRadius*1.12);virtualBones.forEach((m,i)=>m.visible=i===0);virtualKnuckles.forEach(m=>m.visible=false);sleeve.position.copy(wristEnd).addScaledVector(boneDirection,palmSpan*.48);sleeve.quaternion.copy(virtualWrist.quaternion);sleeve.scale.set(palmSpan*.49,palmSpan*.98,palmSpan*.37);cuff.position.copy(wristEnd);cuff.quaternion.copy(virtualWrist.quaternion);cuff.scale.set(palmSpan*.51,palmSpan*.09,palmSpan*.39);
+      cuffBands.forEach((band,i)=>{band.position.copy(wristEnd).addScaledVector(boneDirection,palmSpan*(i===0?.14:.72));band.quaternion.copy(virtualWrist.quaternion);band.scale.set(palmSpan*.51,palmSpan*.035,palmSpan*.39);});
       driveHumanRig();
       virtualHand.visible=true;
     }
