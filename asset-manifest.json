@@ -1,5 +1,5 @@
 {
-  "version": "8.0.2",
+  "version": "8.3.0",
   "assets": [
     "./hand-posable.glb",
     "./assets/vfx/fireball.js",
@@ -7,8 +7,18 @@
     "./assets/vfx/frost-field.js",
     "./assets/vfx/energy-vortex.js",
     "./assets/vfx/aegis-weave.js",
-    "./assets/vfx/doomsday-meteor.js"
+    "./assets/vfx/doomsday-meteor.js",
+    "./melee.webp",
+    "./caster.webp",
+    "./brute.webp"
   ],
-  "effects": {"火球":"./assets/vfx/fireball.js","雷霆之槍":"./assets/vfx/electric-magic-arrow-strike.js","冰封領域":"./assets/vfx/frost-field.js","重力黑洞":"./assets/vfx/energy-vortex.js","絕對防禦":"./assets/vfx/aegis-weave.js","星界崩滅":"./assets/vfx/doomsday-meteor.js"},
+  "effects": {
+    "火球": "./assets/vfx/fireball.js",
+    "雷霆之槍": "./assets/vfx/electric-magic-arrow-strike.js",
+    "冰封領域": "./assets/vfx/frost-field.js",
+    "重力黑洞": "./assets/vfx/energy-vortex.js",
+    "絕對防禦": "./assets/vfx/aegis-weave.js",
+    "星界崩滅": "./assets/vfx/doomsday-meteor.js"
+  },
   "source": "https://00gamedevs.com/ai/catalog.v2.json"
 }
