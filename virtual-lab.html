@@ -16,7 +16,7 @@
   <div id="world" aria-label="3D 虛擬魔法世界"></div>
   <video id="handVideo" muted autoplay playsinline aria-hidden="true"></video>
   <div class="hud">
-    <div class="top"><div class="brand"><b>MAGIC LAB</b><small>VIRTUAL HAND · MODEL 4.7</small></div><div class="state" id="state">等待啟動</div></div>
+    <div class="top"><div class="brand"><b>MAGIC LAB</b><small>VIRTUAL HAND · MODEL 4.8</small></div><div class="state" id="state">等待啟動</div></div>
     <div class="combat"><div class="combat-row"><span>HP</span><span class="meter"><i class="hp" id="hpBar"></i></span><span id="hpText">100</span></div><div class="combat-row"><span>MP</span><span class="meter"><i class="mana" id="manaBar"></i></span><span id="manaText">100</span></div><div class="combat-foot"><span id="waveState">戰鬥待命</span><span class="combat-actions"><button id="guideToggle">魔法表</button><button id="battleToggle">開始戰鬥</button></span></div></div>
     <div class="crosshair"></div>
     <div class="spell-panel"><strong id="gestureState">手印 —</strong><span id="gestureDetail">AI 3.0 等待右手</span><br><span id="spellSequence">結印尚未開始</span><br><span class="success" id="spellResult">六種魔法待命</span></div>
@@ -184,10 +184,10 @@
         const attr=o.geometry.attributes.position,normal=o.geometry.attributes.normal,coords=[];
         for(let k=0;k<attr.count;k++){const q=new THREE.Vector3().fromBufferAttribute(attr,k).applyMatrix4(runeTransform).divideScalar(span);const nn=new THREE.Vector3().fromBufferAttribute(normal,k).transformDirection(runeTransform);
           // Use both faces initially to verify placement; dorsal-only masking follows visual confirmation.
-          coords.push(.5+(q.x-palmMid.x)*1.55,.5+(q.y-palmMid.y)*1.55);
+          coords.push(.5+(q.x-palmMid.x)*1.0,.5+(q.y-palmMid.y)*1.0);
         }
-        o.geometry.setAttribute('uv1',new THREE.Float32BufferAttribute(coords,2));
-        const refine=m=>{const n=m.clone();if(n.color)n.color.set(0xc68e70);n.roughness=.68;n.metalness=0;n.bumpMap=skinGrain;n.bumpScale=.0018;n.emissive.set(0xffffff);n.emissiveIntensity=1.7;n.emissiveMap=runeTexture;return n;};o.material=Array.isArray(o.material)?o.material.map(refine):refine(o.material);}});
+        o.geometry.setAttribute('uv1',new THREE.Float32BufferAttribute(coords,2));runeTexture.needsUpdate=true;
+        const refine=m=>{const n=m.clone();if(n.color)n.color.set(0xc68e70);n.roughness=.68;n.metalness=0;n.bumpMap=skinGrain;n.bumpScale=.0018;n.emissive.set(0xffffff);n.emissiveIntensity=2.5;n.emissiveMap=runeTexture;return n;};o.material=Array.isArray(o.material)?o.material.map(refine):refine(o.material);}});
         // Measure the rest mesh near its proximal end, in the same reflected palm frame used at runtime.
         // Extract actual proximal mesh boundary, rather than estimating an elliptical seam.
         const invBasis=basis.clone().invert();
@@ -218,7 +218,7 @@
             if(!seam||avg<seam.avg)seam={loop,avg};
           }
         });
-        if(seam){
+        if(false && seam){
           const loop=seam.loop.map(q=>new THREE.Vector3(-q.x,-q.y,-q.z));
           const center=loop.reduce((s,q)=>s.add(q),new THREE.Vector3()).multiplyScalar(1/loop.length);
           loop.sort((a,b)=>Math.atan2(a.z-center.z,a.x-center.x)-Math.atan2(b.z-center.z,b.x-center.x));
