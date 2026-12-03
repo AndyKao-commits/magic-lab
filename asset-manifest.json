@@ -1,0 +1,8 @@
+{
+  "version": "8.0.0",
+  "assets": [
+    "./hand-posable.glb"
+  ],
+  "effects": {},
+  "source": "https://00gamedevs.com/ai/catalog.v2.json"
+}
