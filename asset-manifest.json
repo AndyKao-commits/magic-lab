@@ -1,8 +1,9 @@
 {
-  "version": "8.0.0",
+  "version": "8.0.1",
   "assets": [
-    "./hand-posable.glb"
+    "./hand-posable.glb",
+    "./assets/vfx/fireball.js"
   ],
-  "effects": {},
+  "effects": {"火球":"./assets/vfx/fireball.js"},
   "source": "https://00gamedevs.com/ai/catalog.v2.json"
 }
